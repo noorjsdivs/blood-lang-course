@@ -85,3 +85,28 @@ We found no documented way to catch "any `TransferError`" as one value.
 `verify.property` reports `draws [1, 1, 0, 99]`, which is hard to read.
 
 **Workaround:** call `t.show("transfer", "...")` in the test. The final example then prints your text after `trace:`.
+
+## `http.serve` answers one request at a time
+
+It runs on one thread, so requests to one server never overlap. A concurrency test against one server passes even
+when the code has a double-spend bug.
+
+**Workaround:** `tests/api.test.mjs` starts two servers on the same database.
+
+## A bug in one request can stop the whole server
+
+A runtime trap, such as `integer_overflow`, ends the server process (the `http` README says so).
+
+**Workaround:** none in this project. We check sizes at the edge (`Amount`, `MAX_OPENING`) so our sums cannot overflow.
+
+## SQLite cannot store the largest `u64` values
+
+SQLite's integers are signed. `GET /accounts/18446744073709551615` answers 500 instead of 404. The server keeps running.
+
+**Workaround:** none. No real account has such an id.
+
+## `with_mutex` and `?`
+
+`Shared.with_mutex` did not pass on an error with `?` in our code, although the concurrency guide says it forwards `fails`.
+
+**Workaround:** return a `Result` from the closure and use `result?` outside it. See `wallet/store_fake_tests.blood`.

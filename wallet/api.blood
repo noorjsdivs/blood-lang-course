@@ -1,0 +1,94 @@
+namespace wallet
+
+/// The body of `POST /accounts`.
+@derive(std.Json)
+pub struct NewAccount { name: str, paisa: u64 }
+
+/// The body of `POST /transfers`. `paisa` is a plain number here: nobody has checked it yet.
+@derive(Copy, std.Json)
+pub struct NewTransfer { from: u64, to: u64, paisa: u64 }
+
+/// Every endpoint. `@derive(http.Api)` writes the routing and the JSON code for us.
+@derive(http.Api)
+pub service Api {
+    @http.get(path: "/accounts")
+    fn accounts() -> Vec<Account> fails { http.Answered }
+
+    @http.post(path: "/accounts", status: 201)
+    fn create_account(input: NewAccount) -> Account fails { http.Answered }
+
+    @http.get(path: "/accounts/{id}")
+    fn account(id: u64) -> Account fails { http.Answered }
+
+    @http.get(path: "/accounts/{id}/transfers")
+    fn transfers(id: u64) -> Vec<Transfer> fails { http.Answered }
+
+    /// Answers with the sender's account, so a screen can show the new balance at once.
+    @http.post(path: "/transfers", status: 201)
+    fn send_money(input: NewTransfer) -> Account fails { http.Answered }
+}
+
+/// The API on top of the wallet. It adds no rules of its own, only status codes.
+pub layer Api.Live: Api needs { Store, std.sys.Clock } {
+    fn accounts() -> Vec<Account> fails { http.Answered } {
+        Store.all_accounts() catch { e => fail broken(e) }
+    }
+
+    fn create_account(input: NewAccount) -> Account fails { http.Answered } {
+        let name = input.name.trim()
+        if name.len() == 0 { fail answer(422, "InvalidName", "please enter a name") }
+        // SQLite's integers are signed, so a larger number would not fit.
+        if input.paisa > MAX_OPENING { fail answer(422, "InvalidAmount", "the opening balance is too large") }
+        Store.create_account(name, input.paisa) catch { e => fail broken(e) }
+    }
+
+    fn account(id: u64) -> Account fails { http.Answered } {
+        existing(id)?
+    }
+
+    fn transfers(id: u64) -> Vec<Transfer> fails { http.Answered } {
+        let _ = existing(id)?
+        Store.transfers_of(id) catch { e => fail broken(e) }
+    }
+
+    fn send_money(input: NewTransfer) -> Account fails { http.Answered } {
+        let .Some(amount) = Amount.check(input.paisa) else {
+            fail answer(422, "InvalidAmount", "send between 0.01 and ${taka(MAX_TRANSFER)} taka")
+        }
+        let sent = try_send(input.from, input.to, amount) catch { e => fail unsure(e) }
+        if sent is .Err(refusal) { fail refused(refusal) }
+        // The money has moved now. If reading the new balance fails, we must not say that it did not.
+        let sender = Store.find_account(input.from) catch { e => fail unsure(e) }
+        sender ?? fail refused(.AccountNotFound { id: input.from })
+    }
+}
+
+fn existing(id: u64) -> Account needs { Store } fails { http.Answered } {
+    let found = Store.find_account(id) catch { e => fail broken(e) }
+    found ?? fail refused(.AccountNotFound { id })
+}
+
+/// Every refusal has its own status code. A new `TransferError` will not compile until it has one too.
+fn refused(error: TransferError) -> http.Answered {
+    match error {
+        .SameAccount => answer(422, "SameAccount", explain(error))
+        .AccountNotFound { .. } => answer(404, "AccountNotFound", explain(error))
+        .InsufficientFunds { .. } => answer(409, "InsufficientFunds", explain(error))
+    }
+}
+
+/// The caller cannot fix a storage problem, and the details could reveal file names.
+fn broken(_error: StoreError) -> http.Answered {
+    answer(500, "StoreError", "the wallet could not read or save its data")
+}
+
+/// A storage problem while sending. We cannot be sure whether the money moved, so we say so.
+fn unsure(_error: StoreError) -> http.Answered {
+    answer(500, "StoreError", "something went wrong, so check the history before you send again")
+}
+
+/// Our errors look like `{"code": "...", "message": "..."}`.
+/// Requests that are not valid JSON never get here: `http` answers those itself, in its own format.
+fn answer(status: u16, code: str, message: str) -> http.Answered {
+    http.Answered { answer: http.Response.error_json(status, code, message) }
+}

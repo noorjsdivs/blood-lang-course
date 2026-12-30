@@ -1,7 +1,7 @@
 namespace wallet
 
 /// One finished transfer.
-@derive(Eq, Show, sql.Row)
+@derive(Eq, Show, sql.Row, std.Json)
 pub struct Transfer {
     pub id: u64,
     pub from_id: u64,

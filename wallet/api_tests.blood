@@ -1,0 +1,27 @@
+namespace wallet
+
+/// Wraps another store and breaks one thing: reading an account.
+layer Store.CannotRead: Store needs { Store } {
+    fn find_account(id: u64) -> Option<Account> fails { StoreError } {
+        fail StoreError { reason: "disk error" }
+    }
+    ..
+}
+
+test "if the answer is lost after sending, the API does not say that no money moved" {
+    provide { Fakes } {
+        two_accounts()?
+        let message = provide { Store.CannotRead, Api.Live } {
+            try {
+                let _ = Api.send_money(NewTransfer { from: 1, to: 2, paisa: 300 })?
+                "no error"
+            } catch {
+                http.Answered { answer } => if answer.body is .Text(text) { text.clone() } else { "" }
+            }
+        }
+        // The money did move, and only reading the new balance failed.
+        assert balances()? == [700, 800]
+        assert !message.contains("no money moved")
+        assert message.contains("check the history")
+    }
+}
