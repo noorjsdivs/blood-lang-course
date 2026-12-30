@@ -1,47 +1,85 @@
 namespace wallet
 
-fn two_accounts() -> Vec<Account> {
-    [
-        Account { id: 1, name: "Rahim", paisa: 1000 },
-        Account { id: 2, name: "Karima", paisa: 500 },
-    ]
+// Each test gets its own empty database in memory, and a clock that stands still.
+layer TestWallet = { std.sys.Clock.Fixed, std.sys.Random.Fixed, sql.sqlite.Memory }
+
+/// Account 1 has 1000 paisa, account 2 has 500.
+fn two_accounts() needs { sql.Db } fails { sql.Error } {
+    create_tables()?
+    let _ = create_account("Rahim", 1000)?
+    let _ = create_account("Karima", 500)?
 }
 
-fn unchanged(accounts: Vec<Account>) -> bool { accounts[0].paisa == 1000 && accounts[1].paisa == 500 }
+fn balances() -> Vec<u64> needs { sql.Db } fails { sql.Error } {
+    all_accounts()?.map { a => a.paisa }
+}
 
 test "sending money moves it from one account to the other" {
-    let accounts = two_accounts()
-    send(mut accounts, 1, 2, 300)?
-    assert accounts[0].paisa == 700
-    assert accounts[1].paisa == 800
+    provide { TestWallet } {
+        two_accounts()?
+        send(1, 2, 300)?
+        assert balances()? == [700, 800]
+    }
 }
 
 test "the whole balance can be sent" {
-    let accounts = two_accounts()
-    send(mut accounts, 1, 2, 1000)?
-    assert accounts[0].paisa == 0
-    assert accounts[1].paisa == 1500
+    provide { TestWallet } {
+        two_accounts()?
+        send(1, 2, 1000)?
+        assert balances()? == [0, 1500]
+    }
+}
+
+test "a transfer is written to the history of both accounts" {
+    provide { TestWallet } {
+        two_accounts()?
+        send(1, 2, 300)?
+        send(2, 1, 50)?
+        let history = transfers_of(1)?
+        assert history.len() == 2
+        assert history[0].from_id == 2 && history[0].to_id == 1 && history[0].paisa == 50
+        assert history[1].from_id == 1 && history[1].to_id == 2 && history[1].paisa == 300
+        assert transfers_of(2)? == history
+    }
+}
+
+test "if the history cannot be saved, no money moves" {
+    provide { TestWallet } {
+        two_accounts()?
+        // Without this table the third write fails, after both balances were updated.
+        sql.exec_script("DROP TABLE transfers")?
+        let result = try try_send(1, 2, 300)
+        assert result.is_err()
+        assert balances()? == [1000, 500]
+    }
 }
 
 test "InsufficientFunds: one paisa more than the balance" {
-    let accounts = two_accounts()
-    let result = try send(mut accounts, 1, 2, 1001)
-    assert result.err() == .Some(.InsufficientFunds { balance: 1000, needed: 1001 })
-    assert unchanged(accounts)
+    provide { TestWallet } {
+        two_accounts()?
+        let result = try_send(1, 2, 1001)?
+        assert result.err() == .Some(.InsufficientFunds { balance: 1000, needed: 1001 })
+        assert balances()? == [1000, 500]
+        assert transfers_of(1)?.len() == 0
+    }
 }
 
 test "AccountNotFound: names the missing sender or receiver" {
-    let accounts = two_accounts()
-    let no_receiver = try send(mut accounts, 1, 99, 300)
-    assert no_receiver.err() == .Some(.AccountNotFound { id: 99 })
-    let no_sender = try send(mut accounts, 98, 2, 300)
-    assert no_sender.err() == .Some(.AccountNotFound { id: 98 })
-    assert unchanged(accounts)
+    provide { TestWallet } {
+        two_accounts()?
+        let no_receiver = try_send(1, 99, 300)?
+        assert no_receiver.err() == .Some(.AccountNotFound { id: 99 })
+        let no_sender = try_send(98, 2, 300)?
+        assert no_sender.err() == .Some(.AccountNotFound { id: 98 })
+        assert balances()? == [1000, 500]
+    }
 }
 
 test "SameAccount: money cannot go to its sender" {
-    let accounts = two_accounts()
-    let result = try send(mut accounts, 1, 1, 300)
-    assert result.err() == .Some(.SameAccount)
-    assert unchanged(accounts)
+    provide { TestWallet } {
+        two_accounts()?
+        let result = try_send(1, 1, 300)?
+        assert result.err() == .Some(.SameAccount)
+        assert balances()? == [1000, 500]
+    }
 }

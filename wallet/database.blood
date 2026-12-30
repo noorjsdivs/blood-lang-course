@@ -1,0 +1,28 @@
+namespace wallet
+
+/// The file that holds the wallet. It is created in the folder you run from.
+pub const DATABASE: str = "wallet.db"
+
+/// Gets a database file ready. Safe to call every time the program starts.
+pub fn open_wallet() needs { sql.Db, sql.sqlite.Sqlite } fails { sql.Error } {
+    // By default the last commits can be lost in a power cut. FULL waits for the disk.
+    sql.sqlite.Sqlite.pragma_exec("synchronous = FULL")?
+    create_tables()?
+}
+
+pub fn create_tables() needs { sql.Db } fails { sql.Error } {
+    sql.exec_script("""
+        CREATE TABLE IF NOT EXISTS accounts(
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            paisa INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS transfers(
+            id INTEGER PRIMARY KEY,
+            from_id INTEGER NOT NULL REFERENCES accounts(id),
+            to_id INTEGER NOT NULL REFERENCES accounts(id),
+            paisa INTEGER NOT NULL,
+            sent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+    """)?
+}

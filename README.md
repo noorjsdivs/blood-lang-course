@@ -35,9 +35,23 @@ export PATH="$HOME/.blood/bin:$PATH"
 blood test
 ```
 
+Add 3 demo users:
+
 ```bash
-blood run wallet.main
+blood run wallet.seed.main
 ```
+
+List the accounts, then send 250.50 taka (25050 paisa) from account 1 to account 2:
+
+```bash
+blood run wallet.main -- accounts
+```
+
+```bash
+blood run wallet.main -- send 1 2 25050
+```
+
+Your data is saved in `wallet.db`. The first run downloads two Blood packages, so it needs the internet.
 
 ## Chapters
 
@@ -48,6 +62,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | [ch01](docs/ch01.md) | Setup and first transfer in the terminal |
 | [ch02](docs/ch02.md) | Refinement types for amounts |
 | [ch03](docs/ch03.md) | Typed errors |
+| [ch04](docs/ch04.md) | SQLite storage |
 
 ## Other files
 

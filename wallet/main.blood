@@ -1,39 +1,54 @@
 namespace wallet
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    let accounts: Vec<Account> = [
-        Account { id: 1, name: "Rahim", paisa: 100000 },
-        Account { id: 2, name: "Karima", paisa: 50000 },
-    ]
-    show("Before", accounts)?
+const USAGE: str = """
+accounts                 list every account
+create NAME PAISA        open an account
+send FROM TO PAISA       move money
+history ID               list an account's transfers
+"""
 
-    std.sys.Stdio.write_out("\nRahim (account 1) sends:\n")?
-    report("250.50 to account 2", try_send(mut accounts, 1, 2, 25050))?
-    report("0.00 to account 2", try_send(mut accounts, 1, 2, 0))?
-    report("20000.00 to account 2", try_send(mut accounts, 1, 2, 2000000))?
-    report("10.00 to account 99", try_send(mut accounts, 1, 99, 1000))?
-    report("10.00 to account 1", try_send(mut accounts, 1, 1, 1000))?
-
-    std.sys.Stdio.write_out("\n")?
-    show("After", accounts)?
-}
-
-/// Turns a plain number into an `Amount` once, here at the edge. `send` can then trust it.
-fn try_send(mut accounts: Vec<Account>, from: u64, to: u64, paisa: u64) -> str {
-    let .Some(amount) = Amount.check(paisa) else { return "not a valid amount" }
-    match try send(mut accounts, from, to, amount) {
-        .Ok(_) => "done"
-        .Err(error) => explain(error)
+pub fn main() fails { std.sys.IoError, sql.Error } {
+    provide { std.sys.Host, sql.sqlite.Open(DATABASE, .{}) } {
+        open_wallet()?
+        std.sys.Stdio.write_out(run(std.os.args())?)?
     }
 }
 
-fn report(what: str, result: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out("  $what: $result\n")?
+/// Runs one command and returns the text to print.
+fn run(args: Vec<str>) -> str needs { sql.Db } fails { sql.Error } {
+    if args.len() == 1 && args[0] == "accounts" { return list_accounts()? }
+    if args.len() == 3 && args[0] == "create" {
+        let made = create_account(args[1], number(args[2]))?
+        return "account ${made.id} is open for ${made.name}\n"
+    }
+    if args.len() == 4 && args[0] == "send" {
+        return send_command(number(args[1]), number(args[2]), number(args[3]))?
+    }
+    if args.len() == 2 && args[0] == "history" { return list_transfers(number(args[1]))? }
+    USAGE.clone()
 }
 
-fn show(title: str, accounts: Vec<Account>) needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out("$title\n")?
-    for a in accounts {
-        std.sys.Stdio.write_out("  ${a.name}: ${taka(a.paisa)} taka\n")?
+/// Text that is not a number becomes 0, which is never a valid account or amount.
+fn number(text: str) -> u64 { std.num.parse_u64(text) ?? 0 }
+
+fn send_command(from: u64, to: u64, paisa: u64) -> str needs { sql.Db } fails { sql.Error } {
+    let .Some(amount) = Amount.check(paisa) else { return "refused: not a valid amount\n" }
+    match try_send(from, to, amount)? {
+        .Ok(_) => "sent ${taka(paisa)} taka\n"
+        .Err(error) => "refused: ${explain(error)}\n"
     }
+}
+
+fn list_accounts() -> str needs { sql.Db } fails { sql.Error } {
+    let out = ""
+    for a in all_accounts()? { out.push("${a.id}  ${a.name}: ${taka(a.paisa)} taka\n") }
+    out
+}
+
+fn list_transfers(id: u64) -> str needs { sql.Db } fails { sql.Error } {
+    let out = ""
+    for t in transfers_of(id)? {
+        out.push("${t.sent_at}  account ${t.from_id} -> account ${t.to_id}: ${taka(t.paisa)} taka\n")
+    }
+    out
 }

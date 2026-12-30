@@ -2,4 +2,8 @@ Package {
     name: "wallet"
     version: "0.1.0"
     entry: "wallet.main"
+    deps: [
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }
+    ]
 }

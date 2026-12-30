@@ -63,3 +63,16 @@ Tests check only the code they use. In chapter 2 all 8 tests passed while `main.
 `for paisa in [25050, 0]` fails with `untyped_literal`.
 
 **Workaround:** name the list first: `let requests: Vec<u64> = [25050, 0]`.
+
+## A refined type cannot be used in SQL
+
+`sql"... $amount"` fails with "no impl of `sql.Param`" when `amount` is an `Amount`.
+
+**Workaround:** copy it to a plain number first: `let paisa: u64 = amount`.
+
+## `try` cannot turn two error types into one `Result`
+
+`try f()` works when `f` has one error type. `send` has two: `TransferError` and `sql.Error`.
+We found no documented way to catch "any `TransferError`" as one value.
+
+**Workaround:** `try_send` names each variant, and `_ => ?` passes database errors on.
