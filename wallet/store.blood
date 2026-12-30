@@ -23,6 +23,8 @@ pub service Store {
     fn find_account(id: u64) -> Option<Account> fails { StoreError }
     /// Every transfer this account sent or received, newest first.
     fn transfers_of(id: u64) -> Vec<Transfer> fails { StoreError }
+    /// Every transfer newer than this one, oldest first. 0 means all of them.
+    fn transfers_after(id: u64) -> Vec<Transfer> fails { StoreError }
     /// Reads both balances, applies the rules in `settle`, and saves the result with a history record.
     /// All in one step: no other transfer can run in the middle.
     /// If `key` was used before, the money has already moved, so nothing happens.

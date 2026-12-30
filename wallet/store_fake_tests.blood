@@ -28,6 +28,10 @@ layer Store.Fake: Store {
         })
     }
 
+    fn transfers_after(id: u64) -> Vec<Transfer> {
+        std.sync.Shared.with_mutex(data, { d => d.transfers.filter { t => t.id > id } })
+    }
+
     fn move_money(from: u64, to: u64, amount: Amount, sent_at: str, key: Option<str>) fails { TransferError, StoreError } {
         // The lock is held from the read to the save, like the real store.
         let result = std.sync.Shared.with_mutex(data, { mut d =>

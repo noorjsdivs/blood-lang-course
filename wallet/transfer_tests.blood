@@ -5,8 +5,8 @@ layer Fakes = { std.sys.Clock.Test, Store.Fake }
 
 /// Account 1 has 1000 paisa, account 2 has 500.
 fn two_accounts() needs { Store } fails { StoreError } {
-    let _ = Store.create_account("Rahim", 1000)?
-    let _ = Store.create_account("Karima", 500)?
+    let _ = Store.create_account("Maya", 1000)?
+    let _ = Store.create_account("Leo", 500)?
 }
 
 fn balances() -> Vec<u64> needs { Store } fails { StoreError } {

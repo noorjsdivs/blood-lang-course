@@ -6,21 +6,12 @@ import { CanvasTexture, type Group, MathUtils, PMREMGenerator, Vector3 } from "t
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Account } from "../../lib/api";
 import { useReducedMotion } from "../../lib/motion";
-import { Coin, type Slot } from "./coin";
+import { Coin } from "./coin";
 import { FlyingCoins, LANDING_MS } from "./flying-coins";
+import { COINS } from "./ring";
 
-/** A finished transfer to show. `key` is new every time, so sending twice shows it twice. */
+/** A finished transfer to show. `key` is the id of the transfer, so each one is shown once. */
 export type Flight = { key: number; from: number; to: number };
-
-// The first place is for the open wallet: in front, large, and facing the viewer.
-const SLOTS: [Slot, ...Slot[]] = [
-  { position: [0.1, -0.4, 1.5], turn: [-0.12, -0.32, 0.05], scale: 1.42 },
-  { position: [-1.55, 1.4, -0.3], turn: [0.55, 0.75, 0.3], scale: 1.05 },
-  { position: [1.75, 1.3, -0.6], turn: [-0.35, -0.7, -0.2], scale: 1.12 },
-  { position: [-2.1, -1.5, -1], turn: [-0.5, 0.6, 0.1], scale: 0.95 },
-  { position: [2.3, -1.3, -1.1], turn: [0.4, -0.6, 0.2], scale: 0.95 },
-  { position: [0.1, 2.3, -2], turn: [0.6, 0.2, 0], scale: 0.9 },
-];
 
 type Props = { accounts: Account[]; activeId: number; flight: Flight | null; onPick: (id: number) => void };
 
@@ -43,8 +34,21 @@ function Coins({ accounts, activeId, flight, onPick, still, font }: Props & { st
   const positions = useRef(new Map<number, Vector3>());
   const landed = useLandings(flight, still);
 
-  // The open wallet first, then the others in their own order.
-  const shown = [...accounts].sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId)).slice(0, SLOTS.length);
+  // The ring turns all the time, and waits while the mouse is on a coin, so that a click cannot miss.
+  const time = useRef(0);
+  const speed = useRef(1);
+  const [hoveredId, setHoveredId] = useState<number | null>(null);
+  useFrame((_, delta) => {
+    if (still) return;
+    const step = Math.min(delta, 0.1);
+    speed.current = MathUtils.damp(speed.current, hoveredId === null ? 1 : 0, 5, step);
+    time.current += step * speed.current;
+  });
+
+  // There is room for five coins. The dropdown shows every account.
+  const shown = accounts.slice(0, COINS);
+  const active = accounts.find((account) => account.id === activeId);
+  if (active && !shown.includes(active)) shown[COINS - 1] = active;
   const from = flight && positions.current.get(flight.from);
   const to = flight && positions.current.get(flight.to);
 
@@ -55,12 +59,15 @@ function Coins({ accounts, activeId, flight, onPick, still, font }: Props & { st
           key={account.id}
           account={account}
           active={account.id === activeId}
-          slot={SLOTS[i] ?? SLOTS[0]}
+          index={i}
+          time={time}
+          hovered={account.id === hoveredId}
           received={landed.get(account.id) ?? 0}
           still={still}
           font={font}
           halo={halo}
           onPick={() => onPick(account.id)}
+          onHover={(on) => setHoveredId((old) => (on ? account.id : old === account.id ? null : old))}
           onMoved={(position) => positions.current.set(account.id, position)}
         />
       ))}
@@ -86,7 +93,7 @@ function useLandings(flight: Flight | null, still: boolean): Map<number, number>
 function Stage({ children, still }: { children: ReactNode; still: boolean }) {
   const group = useRef<Group>(null);
   const viewport = useThree((state) => state.viewport);
-  const fit = Math.min(1.15, viewport.width / 6.6, viewport.height / 6.1);
+  const fit = Math.min(1.15, viewport.width / 6.9, viewport.height / 6.9);
 
   // Follow the mouse on the whole page, not only above the coins.
   const mouse = useRef({ x: 0, y: 0 });

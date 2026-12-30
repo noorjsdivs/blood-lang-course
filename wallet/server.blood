@@ -1,13 +1,22 @@
 namespace wallet.server
 
-/// Starts the API. `http.serve` listens on 127.0.0.1 only, so other computers cannot reach it.
+/// Starts the API. `serve_exchange` listens on 127.0.0.1 only, so other computers cannot reach it.
 /// The port is 8080, or the first argument.
-pub fn main() fails { std.sys.IoError, sql.Error, http.RouteConflict } {
-    provide { std.sys.Host, sql.sqlite.Open(wallet.DATABASE, .{}), wallet.Store.Sqlite, wallet.Api.Live, wallet.Api.Http.App } {
+pub fn main() fails { std.sys.IoError, sql.Error, wallet.StoreError, http.RouteConflict } {
+    provide { std.sys.Host, sql.sqlite.Open(wallet.DATABASE, .{}), wallet.Store.Sqlite } {
         wallet.open_wallet()?
         let args = std.os.args()
         let port = if args.len() == 1 { std.num.parse_u16(args[0]) ?? 8080 } else { 8080 }
         std.sys.Stdio.write_out("Blood Wallet API: http://127.0.0.1:$port\n")?
-        http.serve(port)?
+
+        // Pages only hear about transfers made from now on.
+        let newest = wallet.newest_transfer()?
+        provide {
+            wallet.Api.Live, wallet.Api.Http.App
+            http.SseHub.Memory(.{}), wallet.Exchange.Live, wallet.Ticker.NewTransfers(newest)
+            http.WorkerLane.None, http.PipeLane.None // extra server features that we do not use
+        } {
+            http.serve_exchange(port, .{ tick_ms: .Some(wallet.CHECK_EVERY_MS) })?
+        }
     }
 }

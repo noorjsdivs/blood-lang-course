@@ -5,10 +5,10 @@ import { previewSend } from "../lib/calc";
 import { formatPaisa, parseTaka, toInput } from "../lib/money";
 import { AccountSelect } from "./account-select";
 
-type Props = { account: Account; accounts: Account[]; onSent: (to: number) => void; onDone: () => Promise<void> };
+type Props = { account: Account; accounts: Account[]; onDone: () => Promise<void> };
 type Result = { ok: boolean; text: string };
 
-export function SendForm({ account, accounts, onSent, onDone }: Props) {
+export function SendForm({ account, accounts, onDone }: Props) {
   const others = accounts.filter((a) => a.id !== account.id);
   const [to, setTo] = useState(others[0]?.id ?? 0);
   const [amount, setAmount] = useState("");
@@ -38,7 +38,6 @@ export function SendForm({ account, accounts, onSent, onDone }: Props) {
       const name = accounts.find((a) => a.id === to)?.name;
       setResult({ ok: true, text: `Sent ${formatPaisa(paisa)} to ${name}.` });
       setAmount("");
-      onSent(to);
     } catch (error) {
       const text = error instanceof Error ? error.message : "Something went wrong.";
       const refused = error instanceof ApiError && error.refused;

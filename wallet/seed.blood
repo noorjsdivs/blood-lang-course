@@ -1,6 +1,6 @@
 namespace wallet.seed
 
-/// Fills an empty wallet with three demo users.
+/// Fills an empty wallet with five demo users.
 pub fn main() fails { std.sys.IoError, sql.Error, wallet.StoreError } {
     provide { std.sys.Host, sql.sqlite.Open(wallet.DATABASE, .{}), wallet.Store.Sqlite } {
         wallet.open_wallet()?
@@ -8,9 +8,11 @@ pub fn main() fails { std.sys.IoError, sql.Error, wallet.StoreError } {
             std.sys.Stdio.write_out("already seeded\n")?
             return
         }
-        let _ = wallet.Store.create_account("Rahim", 100000)?
-        let _ = wallet.Store.create_account("Karima", 50000)?
-        let _ = wallet.Store.create_account("Nadia", 25000)?
-        std.sys.Stdio.write_out("added 3 demo users\n")?
+        let _ = wallet.Store.create_account("Maya", 100000)?
+        let _ = wallet.Store.create_account("Leo", 50000)?
+        let _ = wallet.Store.create_account("Zara", 25000)?
+        let _ = wallet.Store.create_account("Adam", 75000)?
+        let _ = wallet.Store.create_account("Nina", 10000)?
+        std.sys.Stdio.write_out("added 5 demo users\n")?
     }
 }

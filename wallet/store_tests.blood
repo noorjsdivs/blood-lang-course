@@ -5,11 +5,11 @@ layer RealSql = { std.sys.Clock.Test, std.sys.Random.Fixed, sql.sqlite.Memory, S
 
 /// What every store must do. The fake is only useful if it behaves like the real one.
 fn check_store() needs { Store, std.test.Asserts } fails { TransferError, StoreError } {
-    let rahim = Store.create_account("Rahim", 1000)?
-    let karima = Store.create_account("Karima", 500)?
-    let _ = Store.create_account("Nadia", 0)?
-    assert rahim == Account { id: 1, name: "Rahim", paisa: 1000 }
-    assert Store.find_account(2)? == .Some(karima.clone())
+    let maya = Store.create_account("Maya", 1000)?
+    let leo = Store.create_account("Leo", 500)?
+    let _ = Store.create_account("Zara", 0)?
+    assert maya == Account { id: 1, name: "Maya", paisa: 1000 }
+    assert Store.find_account(2)? == .Some(leo.clone())
     assert Store.find_account(99)?.is_none()
 
     Store.move_money(1, 2, 300, "first", .Some("key-1"))?
@@ -24,6 +24,8 @@ fn check_store() needs { Store, std.test.Asserts } fails { TransferError, StoreE
         Transfer { id: 1, from_id: 1, to_id: 2, paisa: 300, sent_at: "first" },
     ]
     assert Store.transfers_of(3)?.len() == 0
+    assert Store.transfers_after(0)?.map { t => t.id } == [1, 2]
+    assert Store.transfers_after(1)?.map { t => t.id } == [2]
 }
 
 test "the fake store follows the rules" {
@@ -40,8 +42,8 @@ test "the SQLite store follows the same rules" {
 test "if the history cannot be saved, SQLite keeps the old balances" {
     provide { RealSql } {
         create_tables()?
-        let _ = Store.create_account("Rahim", 1000)?
-        let _ = Store.create_account("Karima", 500)?
+        let _ = Store.create_account("Maya", 1000)?
+        let _ = Store.create_account("Leo", 500)?
         // Without this table the third write fails, after both balances were updated.
         sql.exec_script("DROP TABLE transfers")?
         let saved = try {

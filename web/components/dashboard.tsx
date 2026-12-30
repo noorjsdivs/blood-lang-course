@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Account, getAccounts, getTransfers, type Transfer } from "../lib/api";
+import { useLiveTransfers } from "../lib/live";
 import { CoinStage } from "./coins/coin-stage";
 import type { Flight } from "./coins/scene";
 import { SendForm } from "./send-form";
@@ -36,7 +37,15 @@ export function Dashboard() {
     }
   }, []);
 
+  // Loads the wallet now, and again each time the live connection comes back.
   useEffect(() => void load(), [load]);
+  useLiveTransfers(
+    useCallback((t) => {
+      setFlight({ key: t.id, from: t.from_id, to: t.to_id });
+      void load();
+    }, [load]),
+    useCallback(() => void load(), [load]),
+  );
 
   if (!view) {
     if (!problem) return <p className="mt-10 text-soft">Loading the wallet…</p>;
@@ -63,7 +72,6 @@ export function Dashboard() {
         key={account.id}
         account={account}
         accounts={accounts}
-        onSent={(to) => setFlight((old) => ({ key: (old?.key ?? 0) + 1, from: account.id, to }))}
         onDone={() => load()}
       />
       <div className="min-w-0 lg:col-span-2">

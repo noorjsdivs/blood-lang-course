@@ -34,7 +34,7 @@ export PATH="$HOME/.blood/bin:$PATH"
 
 You need two terminals, both in this folder. The first run downloads packages, so it needs the internet.
 
-**Terminal 1: the API.** Add 3 demo users, then start it on port 8080:
+**Terminal 1: the API.** Add 5 demo users, then start it on port 8080:
 
 ```bash
 blood run wallet.seed.main
@@ -75,7 +75,7 @@ Amounts are in paisa: 25050 is 250.50 taka.
 | Command | What it tests |
 |---|---|
 | `blood test` | The wallet: unit tests, property tests and the model check |
-| `node --test tests/*.test.mjs` | The running API: many transfers at once, and lost answers. Build it first, see below |
+| `node --test tests/*.test.mjs` | The running API: many transfers at once, lost answers and live updates. Build it first, see below |
 | `pnpm --dir web test` | The sums and amounts in the dashboard |
 
 ```bash
@@ -107,6 +107,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | [ch10](docs/ch10.md) | React dashboard |
 | [ch11](docs/ch11.md) | 3D coins, animation and themes |
 | [ch12](docs/ch12.md) | Safe retries: press Send twice, pay once |
+| [ch13](docs/ch13.md) | Live updates in every open window, and five coins |
 
 ## Other files
 

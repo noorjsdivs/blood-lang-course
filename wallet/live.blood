@@ -1,0 +1,53 @@
+namespace wallet
+
+// Live updates: the server tells every open page when money has moved.
+// The browser keeps one request to /events open, and the server writes to it. This is called Server-Sent Events.
+
+/// How often the server looks for new transfers.
+pub const CHECK_EVERY_MS: u64 = 250
+
+const EVENTS: u32 = 9000
+const TOPIC: str = "transfers"
+
+/// The normal API, plus `GET /events`.
+pub layer Exchange.Live: http.Exchange needs { http.App, http.SseHub } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        http.App.routes(mut b)?
+        b.add_stream(http.Method.Get, "/events", EVENTS)?
+    }
+
+    fn handle(meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        if meta.route_id != EVENTS { return .Reply(http.App.handle(mut req)) }
+        if !http.SseHub.subscribe(meta.conn_id, TOPIC) { return .Reply(http.Response.status(503)) }
+        // Say something at once: Next.js only passes our answer on when the first data arrives.
+        let _ = http.SseHub.push_to(meta.conn_id, http.SseFrame { event: "hello", data: "connected" })
+        // The heartbeat keeps a quiet connection open.
+        .Sse { head: http.ResponseHead.sse(), config: .{ heartbeat_ms: 15000 } }
+    }
+}
+
+/// Looks in the store for transfers after `newest`, and tells every open page about them.
+/// It asks the store and not `send`, so it also sees transfers made by other programs.
+pub layer Ticker.NewTransfers(newest: u64): http.Ticker needs { Store, http.SseHub } {
+    let seen: std.sync.Shared<std.sync.Mutex<u64>> = shared(newest)
+
+    fn on_tick(_now_ms: u64) -> http.TickAction {
+        let last = std.sync.Shared.with_mutex(seen, { id => id })
+        // A storage problem here is not the end: the next tick tries again.
+        let found = Store.transfers_after(last) catch { _ => [] }
+        for t in found {
+            let _ = http.SseHub.publish(TOPIC, http.SseFrame { event: "transfer", id: "${t.id}", data: std.json.encode(t) })
+            std.sync.Shared.with_mutex(seen, { mut id => id = t.id })
+        }
+        .Continue
+    }
+}
+
+fn shared(id: u64) -> std.sync.Shared<std.sync.Mutex<u64>> { std.sync.Shared.new_mutex<u64>(id) }
+
+/// The id of the last transfer, or 0 if there is none.
+pub fn newest_transfer() -> u64 needs { Store } fails { StoreError } {
+    let newest: u64 = 0
+    for t in Store.transfers_after(0)? { newest = t.id }
+    newest
+}

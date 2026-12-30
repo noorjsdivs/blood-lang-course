@@ -116,3 +116,15 @@ SQLite's integers are signed. `GET /accounts/18446744073709551615` answers 500 i
 `if keys.get(k) is .Some(v)` does not compile: `get` raises `std.NotFound` when the key is missing.
 
 **Workaround:** `if (try keys.get(k)) is .Ok(v)`. The brackets matter: without them, `v` is not bound.
+
+## Next.js holds back Server-Sent Events
+
+Two reasons: compression waits for more data, and the reply only starts when the first data arrives.
+
+**Workaround:** `compress: false` in `web/next.config.ts`, and the server sends a `hello` event at once.
+
+## `serve_exchange` needs services that we do not use
+
+It asks for `http.WorkerLane` and `http.PipeLane`, even for a plain API.
+
+**Workaround:** provide `http.WorkerLane.None` and `http.PipeLane.None`. See `wallet/server.blood`.
