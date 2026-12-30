@@ -1,0 +1,10 @@
+namespace a_bad
+
+type Amount = u64 where self > 0 && self <= 2500000
+
+fn paisa(a: Amount) -> u64 { a }
+
+pub fn main() needs { std.sys.Stdio } {
+    let a: Amount = 0 // the compiler refuses this line
+    std.sys.Stdio.eprintln("got ${paisa(a)}")
+}

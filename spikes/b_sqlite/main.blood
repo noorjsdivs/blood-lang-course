@@ -1,0 +1,18 @@
+namespace b_sqlite
+
+// Run once with `write`, then again with `read`: two separate processes, one file.
+pub fn main() fails { std.sys.IoError, sql.Error } {
+    provide { std.sys.Host, sql.sqlite.Open("spike.db", .{}) } {
+        let args = std.os.args()
+        if args.len() > 0 && args[0] == "write" {
+            sql.exec_script("CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, paisa INTEGER NOT NULL)")?
+            let name = "rahim"
+            let paisa: i64 = 50000
+            let changed = sql"INSERT OR REPLACE INTO accounts(name, paisa) VALUES($name, $paisa)".exec()?
+            std.sys.Stdio.write_out("wrote ${changed} row\n")?
+        } else {
+            let paisa = sql"SELECT paisa FROM accounts WHERE name = ${"rahim"}".scalar<i64>()?
+            std.sys.Stdio.write_out("read back rahim = ${paisa} paisa\n")?
+        }
+    }
+}

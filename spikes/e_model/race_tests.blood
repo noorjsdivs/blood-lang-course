@@ -1,0 +1,74 @@
+namespace e_model
+
+// Two workers add 1 to a shared counter. The planted bug: read and write are separate steps.
+@derive(Eq, Hash, Copy, verify.Statechart)
+struct State {
+    counter: u8,
+    @verify.Statechart(phase: true)
+    a: Worker,
+    b: Worker,
+}
+
+@derive(Eq, Hash, Copy, Show, verify.Statechart)
+enum Worker { Start, HasRead { saw: u8 }, Done }
+
+@derive(Eq, Hash, Copy, Show)
+enum Act { StepA, StepB }
+
+@derive(Copy)
+struct Counter { atomic: bool }
+
+fn advance(atomic: bool, w: Worker, counter: u8) -> Option<(Worker, u8)> {
+    match w {
+        .Start => if atomic { .Some((.Done, counter + 1)) } else { .Some((.HasRead { saw: counter }, counter)) }
+        .HasRead { saw } => .Some((.Done, saw + 1))
+        .Done => .None
+    }
+}
+
+impl verify.Named<Act> for Counter {
+    fn action_name(_m: Self, a: Act) -> str { "$a" }
+}
+
+impl verify.Model<State, Act> for Counter {
+    fn init(_m: Self, mut out: Vec<State>) { out.push(State { counter: 0, a: .Start, b: .Start }) }
+
+    fn actions(_m: Self, s: State, mut out: Vec<Act>) {
+        if !(s.a is .Done) { out.push(.StepA) }
+        if !(s.b is .Done) { out.push(.StepB) }
+    }
+
+    fn step(m: Self, s: State, act: Act) -> Option<State> {
+        match act {
+            .StepA => {
+                let .Some(next) = advance(m.atomic, s.a, s.counter) else { return .None }
+                .Some(State { counter: next.1, a: next.0, b: s.b })
+            }
+            .StepB => {
+                let .Some(next) = advance(m.atomic, s.b, s.counter) else { return .None }
+                .Some(State { counter: next.1, a: s.a, b: next.0 })
+            }
+        }
+    }
+
+    fn check(_m: Self, s: State, mut broken: Vec<verify.FailureId>) {
+        if s.a is .Done && s.b is .Done && s.counter != 2 {
+            broken.push(verify.FailureId.invariant("counter", .Custom("lost update")))
+        }
+    }
+}
+
+// `explore` alone reports only the number of steps. This prints the steps too.
+// Anything except a full proof fails the test, just as `explore` does.
+fn prove(model: Counter) needs { std.test.Asserts } {
+    let spec = verify.spec<Counter, State, Act>(model)
+    let found = spec.try_explore(.{ name: "counter" })
+    if !(found.verdict is .Proved { .. }) {
+        std.test.fail_msg(spec.format_proof("counter", found.verdict, .None))
+    }
+}
+
+// Fails on purpose: the checker must find the lost update.
+test "planted bug: separate read and write" { prove(Counter { atomic: false }) }
+
+test "fixed: read and write in one step" { prove(Counter { atomic: true }) }

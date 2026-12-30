@@ -1,0 +1,53 @@
+# Gotchas
+
+Things that surprised us in Blood 0.0.28, with the workaround for each.
+
+## A failing property test shrinks only the first time
+
+After a failure, plain `blood test` starts from the already shrunk input, so the `shrink:` line disappears.
+`BLOOD_NO_VERDICT_CACHE=1` does not change that.
+
+**Workaround:** `blood test d_property --seed 0` (from `spikes/`) shows the shrinking every time. Use it on camera.
+
+## `explore` reports how many steps, but not which ones
+
+A failed `Spec.explore` says "after 4 steps" and stops there.
+
+**Workaround:** use `try_explore`, then pass the verdict to `spec.format_proof(...)`.
+The state type needs `@derive(verify.Statechart)`. See `spikes/e_model/race_tests.blood`.
+
+## `unloaded` paths start at the workspace root
+
+In a member's `package.blood`, `unloaded: ["bad_literal.blood"]` fails with
+"names files outside its package", although the file is next to the manifest.
+
+**Workaround:** write the path from the workspace root: `a_refinement/bad_literal.blood`.
+
+## A refined number cannot be printed directly
+
+`"$a"` fails with "no impl of `std.Show`" when `a` is an `Amount`.
+
+**Workaround:** pass it to a function that returns the plain `u64`, or write `impl std.Show`.
+
+## `blood run` needs a name in a workspace
+
+At the workspace root, plain `blood run` fails even when there is only one package.
+
+**Workaround:** `blood run wallet.main`.
+
+## A character literal is not a `Char`
+
+`std.text.push_u64_pad_start(mut text, 5, 2, '0')` fails: `'0'` is a `u32`, but the function wants a `std.text.Char`.
+
+**Workaround:** the compiler suggests `std.text.Char(x)`. We used a plain `if` in `taka` instead, which is easier to read.
+
+## Example links in llms.txt are broken
+
+The four we tried on blood-lang.org return 404. Upstream: https://github.com/anomalyco/blood/issues/12441
+
+**Workaround:** read the repository at tag `v0.0.28`.
+
+## Reported upstream, but not seen here
+
+https://github.com/anomalyco/blood/issues/12450 says symlinks in `node_modules` make `blood check` fail.
+A small test with one symlink in `web/node_modules` passed. Test again with a real `pnpm install` in ch10.

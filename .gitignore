@@ -1,0 +1,9 @@
+.blood/
+*.o
+*.db
+*.db-wal
+*.db-shm
+node_modules/
+.next/
+spikes/bin/
+.DS_Store

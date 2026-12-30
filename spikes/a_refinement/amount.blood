@@ -1,0 +1,13 @@
+namespace a_refinement
+
+/// Money in paisa. More than 0, at most 25,000.00 taka.
+pub type Amount = u64 where self > 0 && self <= 2500000
+
+test "a good amount is accepted" {
+    assert Amount.check(500).is_some()
+}
+
+test "zero and too-large amounts are rejected" {
+    assert Amount.check(0).is_none()
+    assert Amount.check(2500001).is_none()
+}

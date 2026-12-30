@@ -1,0 +1,10 @@
+namespace d_property
+
+/// Planted bug: a 1% fee rounds down, so small transfers pay no fee.
+pub fn fee(paisa: u64) -> u64 { paisa / 100 }
+
+// Fails on purpose, to see the shrinker at work.
+test "every transfer pays a fee" (seed: u64, mut random: std.Tape) {
+    let paisa = random.pick(1000)
+    assert fee(paisa) * 100 >= paisa
+}

@@ -1,0 +1,5 @@
+Package {
+    name: "a_refinement"
+    entry: "a_refinement.main"
+    unloaded: ["a_refinement/bad_literal.blood"] // does not compile, on purpose
+}

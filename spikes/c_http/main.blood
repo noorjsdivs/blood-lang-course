@@ -1,0 +1,22 @@
+namespace c_http
+
+@derive(std.Json, Eq, Show)
+pub struct Balance { id: u64, paisa: u64 }
+
+@derive(http.Api)
+pub service Wallet {
+    @http.get(path: "/balance/{id}")
+    fn balance(id: u64) -> Balance fails { std.NotFound }
+}
+
+pub layer Wallet.Fixed: Wallet {
+    fn balance(id: u64) -> Balance fails { std.NotFound } {
+        if id == 1 { Balance { id, paisa: 50000 } } else { fail std.NotFound {} }
+    }
+}
+
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, Wallet.Fixed, Wallet.Http.App } {
+        http.serve(8099)?
+    }
+}

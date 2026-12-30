@@ -1,0 +1,12 @@
+namespace a_refinement
+
+fn paisa(a: Amount) -> u64 { a }
+
+// The number comes from the command line, so only a runtime check can judge it.
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let typed = std.num.parse_u64(std.os.args()[0])?
+    match Amount.check(typed) {
+        .Some(a) => std.sys.Stdio.write_out("accepted ${paisa(a)} paisa\n")?
+        .None => std.sys.Stdio.write_out("rejected ${typed} paisa\n")?
+    }
+}
