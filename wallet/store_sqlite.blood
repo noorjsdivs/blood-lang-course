@@ -22,8 +22,8 @@ pub layer Store.Sqlite: Store needs { sql.Db } {
         sql"SELECT id, from_id, to_id, paisa, sent_at FROM transfers WHERE id > $id ORDER BY id".query_as<Transfer>() catch { e => fail store_error(e) }
     }
 
-    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str, key: Option<str>) fails { TransferError, StoreError } {
-        // SQL knows plain numbers, not our `Amount` type.
+    fn move_money(from: u64, to: u64, amount: rules.Amount, sent_at: str, key: Option<str>) fails { TransferError, StoreError } {
+        // SQL knows plain numbers, not our `rules.Amount` type.
         let paisa: u64 = amount
         // `tx_write` locks the database for writing BEFORE the first read.
         // A second transfer waits here, then reads the new balance.

@@ -3,6 +3,7 @@ import { type Account, ApiError, sendMoney } from "../lib/api";
 import { type Attempt, nextAttempt } from "../lib/attempt";
 import { previewSend } from "../lib/calc";
 import { formatPaisa, parseTaka, toInput } from "../lib/money";
+import { useRules } from "../lib/use-rules";
 import { AccountSelect } from "./account-select";
 
 type Props = { account: Account; accounts: Account[]; onDone: () => Promise<void> };
@@ -103,8 +104,10 @@ function Quick({ onClick, children }: { onClick: () => void; children: ReactNode
 
 /** Says what will be left, while the person is still typing. */
 function Hint({ balance, paisa }: { balance: number; paisa: number | null }) {
-  if (!paisa) return <span className="text-soft">Balance {formatPaisa(balance)}</span>;
-  const preview = previewSend(balance, paisa);
-  if (preview.ok) return <span>{formatPaisa(preview.left)} left after this</span>;
+  const rules = useRules();
+  if (!paisa || !rules) return <span className="text-soft">Balance {formatPaisa(balance)}</span>;
+  const preview = previewSend(rules, balance, paisa);
+  if (preview.answer === "ok") return <span>{formatPaisa(preview.left)} left after this</span>;
+  if (preview.answer === "invalid") return <span className="text-alert">The most is {formatPaisa(preview.most)}</span>;
   return <span className="text-alert">{formatPaisa(preview.missing)} too much</span>;
 }

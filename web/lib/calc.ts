@@ -1,5 +1,6 @@
 // All sums on this page. Everything is whole paisa, so there is no rounding.
 import type { Transfer } from "./api";
+import type { Rules } from "./rules";
 
 export type Totals = { sent: number; received: number };
 
@@ -14,9 +15,15 @@ export function totalsFor(accountId: number, transfers: Transfer[]): Totals {
   return { sent, received };
 }
 
-export type Preview = { ok: true; left: number } | { ok: false; missing: number };
+export type Preview =
+  | { answer: "ok"; left: number }
+  | { answer: "invalid"; most: number }
+  | { answer: "too much"; missing: number };
 
-/** What would be left after sending, or how much is missing. Only a hint: the API decides. */
-export function previewSend(balance: number, paisa: number): Preview {
-  return paisa <= balance ? { ok: true, left: balance - paisa } : { ok: false, missing: paisa - balance };
+/** What the person sees while typing. The Blood rules decide, and this only does the sums. */
+export function previewSend(rules: Rules, balance: number, paisa: number): Preview {
+  const answer = rules.check(balance, paisa);
+  if (answer === "ok") return { answer, left: balance - paisa };
+  if (answer === "invalid") return { answer, most: rules.most };
+  return { answer, missing: paisa - balance };
 }

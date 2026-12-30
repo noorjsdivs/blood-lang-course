@@ -4,7 +4,7 @@ namespace wallet
 layer Requests.Fake: Requests {
     let data: std.sync.Shared<std.sync.Mutex<Vec<Request>>> = std.sync.Shared.new_mutex<Vec<Request>>([])
 
-    fn add(from: u64, to: u64, amount: Amount, reason: str, asked_at: str) -> Request {
+    fn add(from: u64, to: u64, amount: rules.Amount, reason: str, asked_at: str) -> Request {
         std.sync.Shared.with_mutex(data, { mut all =>
             let made = Request { id: all.len() + 1, from_id: from, to_id: to, paisa: amount, reason: reason.clone(), status: "waiting", asked_at: asked_at.clone() }
             all.push(made.clone())

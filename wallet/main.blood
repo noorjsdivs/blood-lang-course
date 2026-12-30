@@ -33,7 +33,7 @@ fn run(args: Vec<str>) -> str needs { Store, std.sys.Clock } fails { StoreError 
 fn number(text: str) -> u64 { std.num.parse_u64(text) ?? 0 }
 
 fn send_command(from: u64, to: u64, paisa: u64) -> str needs { Store, std.sys.Clock } fails { StoreError } {
-    let .Some(amount) = Amount.check(paisa) else { return "refused: not a valid amount\n" }
+    let .Some(amount) = rules.Amount.check(paisa) else { return "refused: not a valid amount\n" }
     match try_send(from, to, amount)? {
         .Ok(_) => "sent ${taka(paisa)} taka\n"
         .Err(error) => "refused: ${explain(error)}\n"

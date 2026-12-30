@@ -16,7 +16,7 @@ fn random_transfers(mut t: std.Tape) needs { Store, std.sys.Clock } fails { Stor
     for _ in 0..t.pick(21) {
         let from = 1 + t.pick(4)
         let to = 1 + t.pick(4)
-        let .Some(amount) = Amount.check(1 + t.pick(1200)) else { continue }
+        let .Some(amount) = rules.Amount.check(1 + t.pick(1200)) else { continue }
         // Printed only for the final, smallest failing example.
         t.show("transfer", "account $from -> account $to, ${taka(amount)} taka")
         let _ = try_send(from, to, amount)?

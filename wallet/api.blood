@@ -72,8 +72,8 @@ pub layer Api.Live: Api needs { Store, Requests, std.sys.Clock } {
         if key is .Some(k) {
             if k.len() == 0 || k.len() > MAX_KEY { fail answer(422, "InvalidKey", "the key must have 1 to $MAX_KEY characters") }
         }
-        let .Some(amount) = Amount.check(input.paisa) else {
-            fail answer(422, "InvalidAmount", "send between 0.01 and ${taka(MAX_TRANSFER)} taka")
+        let .Some(amount) = rules.Amount.check(input.paisa) else {
+            fail answer(422, "InvalidAmount", "send between 0.01 and ${taka(rules.MAX_TRANSFER)} taka")
         }
         let sent = try_send(input.from, input.to, amount, key) catch { e => fail unsure(e) }
         if sent is .Err(refusal) { fail refused(refusal) }

@@ -1,7 +1,7 @@
 namespace wallet
 
 pub layer Requests.Sqlite: Requests needs { sql.Db } {
-    fn add(from: u64, to: u64, amount: Amount, reason: str, asked_at: str) -> Request fails { StoreError } {
+    fn add(from: u64, to: u64, amount: rules.Amount, reason: str, asked_at: str) -> Request fails { StoreError } {
         let paisa: u64 = amount
         sql"INSERT INTO requests(from_id, to_id, paisa, reason, status, asked_at) VALUES($from, $to, $paisa, $reason, 'waiting', $asked_at) RETURNING id, from_id, to_id, paisa, reason, status, asked_at".returning_one<Request>() catch { e => fail store_error(e) }
     }

@@ -18,7 +18,7 @@ pub struct Request {
 
 /// Where requests are kept: `Requests.Sqlite`, or `Requests.Fake` in tests.
 pub service Requests {
-    fn add(from: u64, to: u64, amount: Amount, reason: str, asked_at: str) -> Request fails { StoreError }
+    fn add(from: u64, to: u64, amount: rules.Amount, reason: str, asked_at: str) -> Request fails { StoreError }
     fn find(id: u64) -> Option<Request> fails { StoreError }
     /// Every request that still needs an answer, oldest first. This includes "sending":
     /// if the server stops at that moment, the person can press Approve again.
@@ -43,7 +43,7 @@ const MAX_REASON: u64 = 200
 
 /// Saves a request for a person to look at. It never moves money.
 pub fn ask(from: u64, to: u64, paisa: u64, reason: str) -> Request needs { Store, Requests, std.sys.Clock } fails { RequestError, StoreError } {
-    let .Some(amount) = Amount.check(paisa) else { fail .InvalidAmount }
+    let .Some(amount) = rules.Amount.check(paisa) else { fail .InvalidAmount }
     if reason.trim().len() == 0 || reason.len() > MAX_REASON { fail .InvalidReason }
     if from == to { fail .Refused { why: .SameAccount } }
     for id in [from, to] {
@@ -62,7 +62,7 @@ pub fn approve(id: u64) needs { Store, Requests, std.sys.Clock } fails { Request
     if request.status == "approved" { return }
     if request.status != "sending" { fail .AlreadyClosed { status: request.status } }
 
-    let .Some(amount) = Amount.check(request.paisa) else { fail .InvalidAmount }
+    let .Some(amount) = rules.Amount.check(request.paisa) else { fail .InvalidAmount }
     // The key from chapter 12: however often we try, this request moves money once.
     match try_send(request.from_id, request.to_id, amount, .Some("request-$id"))? {
         .Ok(_) => Requests.change(id, "sending", "approved")?
@@ -83,7 +83,7 @@ pub fn decline(id: u64) needs { Requests } fails { RequestError, StoreError } {
 /// The message to show to a person, or to the assistant.
 pub fn explain_request(error: RequestError) -> str {
     match error {
-        .InvalidAmount => "send between 0.01 and ${taka(MAX_TRANSFER)} taka"
+        .InvalidAmount => "send between 0.01 and ${taka(rules.MAX_TRANSFER)} taka"
         .InvalidReason => "give a reason of 1 to $MAX_REASON characters"
         .TooMany => "$MAX_OPEN requests are already waiting for an answer"
         .NotFound { id } => "request $id does not exist"

@@ -1,0 +1,26 @@
+namespace rules
+
+// The rules for an amount of money. The wallet uses them, and so does the browser.
+
+/// The most one transfer can move: 25,000 taka, in paisa.
+pub const MAX_TRANSFER: u64 = 2500000
+
+/// An amount that is safe to send: more than 0, up to the maximum.
+/// A function that takes an `Amount` never has to check this again.
+pub type Amount = u64 where self > 0 && self <= MAX_TRANSFER
+
+/// Can an account with this balance pay this amount?
+pub fn can_pay(balance: u64, amount: Amount) -> bool { balance >= amount }
+
+/// The same rules for JavaScript, which only understands plain numbers here.
+/// 0: fine. 1: not a valid amount. 2: not enough money.
+@export("check_send")
+pub fn check_send(balance: u64, paisa: u64) -> u32 {
+    match Amount.check(paisa) {
+        .None => 1
+        .Some(amount) => if can_pay(balance, amount) { 0 } else { 2 }
+    }
+}
+
+@export("max_transfer")
+pub fn max_transfer() -> u64 { MAX_TRANSFER }

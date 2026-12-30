@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Transfer } from "./api.ts";
 import { previewSend, totalsFor } from "./calc.ts";
 import { formatPaisa, parseTaka, toInput } from "./money.ts";
+import { startRules } from "./rules.ts";
+
+// The real rules, compiled from Blood. The same file that the browser loads.
+const rules = await startRules(readFileSync("public/rules.wasm"));
 
 const transfer = (from_id: number, to_id: number, paisa: number): Transfer => ({ id: 0, from_id, to_id, paisa, sent_at: "" });
 
@@ -14,12 +19,17 @@ test("totals add up what was sent and received", () => {
 });
 
 test("the preview shows what is left, down to exactly zero", () => {
-  assert.deepEqual(previewSend(100000, 25050), { ok: true, left: 74950 });
-  assert.deepEqual(previewSend(100, 100), { ok: true, left: 0 });
+  assert.deepEqual(previewSend(rules, 100000, 25050), { answer: "ok", left: 74950 });
+  assert.deepEqual(previewSend(rules, 100, 100), { answer: "ok", left: 0 });
 });
 
 test("the preview shows how much is missing", () => {
-  assert.deepEqual(previewSend(100, 101), { ok: false, missing: 1 });
+  assert.deepEqual(previewSend(rules, 100, 101), { answer: "too much", missing: 1 });
+});
+
+test("the preview refuses an amount that is too large, even with enough money", () => {
+  assert.deepEqual(previewSend(rules, 9000000, 2500000), { answer: "ok", left: 6500000 });
+  assert.deepEqual(previewSend(rules, 9000000, 2500001), { answer: "invalid", most: 2500000 });
 });
 
 test("opening balance + received - sent is the balance, for 1000 random transfers", () => {
@@ -29,8 +39,8 @@ test("opening balance + received - sent is the balance, for 1000 random transfer
     const from = 1 + Math.floor(Math.random() * 3);
     const to = 1 + (from % 3);
     const paisa = 1 + Math.floor(Math.random() * 30000);
-    const after = previewSend(balances[from] ?? 0, paisa);
-    if (!after.ok) continue;
+    const after = previewSend(rules, balances[from] ?? 0, paisa);
+    if (after.answer !== "ok") continue;
     balances[from] = after.left;
     balances[to] = (balances[to] ?? 0) + paisa;
     history.push(transfer(from, to, paisa));

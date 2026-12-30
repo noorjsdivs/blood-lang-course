@@ -140,3 +140,15 @@ It asks for `http.WorkerLane` and `http.PipeLane`, even for a plain API.
 When several error types can arrive, `e => print(e)` is refused.
 
 **Workaround:** one arm for each type, and `_ => ?` to pass the others on.
+
+## WebAssembly and older linkers
+
+A normal build gives the linker LLVM 21 files. `wasm-ld` 19 stops with "Unknown attribute kind (102)".
+
+**Workaround:** a newer `wasm-ld`, or build with `--dev`.
+
+## `type X = other.X` is not allowed
+
+`type` always needs a rule after `where`, so there are no plain aliases.
+
+**Workaround:** write `rules.Amount` everywhere.

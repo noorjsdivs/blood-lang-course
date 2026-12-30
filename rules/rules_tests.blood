@@ -1,4 +1,4 @@
-namespace wallet
+namespace rules
 
 test "the smallest and largest amounts are allowed" {
     assert Amount.check(1).is_some()
@@ -11,4 +11,12 @@ test "zero is not an amount" {
 
 test "one paisa over the maximum is not an amount" {
     assert Amount.check(MAX_TRANSFER + 1).is_none()
+}
+
+test "the browser gets one number for each answer" {
+    assert check_send(500, 500) == 0
+    assert check_send(500, 0) == 1
+    assert check_send(500, 501) == 2
+    // Too large AND not enough money: the amount comes first, like in the API.
+    assert check_send(500, MAX_TRANSFER + 1) == 1
 }

@@ -1,0 +1,6 @@
+Package {
+    name: "rules"
+    version: "0.1.0"
+    caps: [] // no files, no network, no clock: only sums
+    ffi: Ffi { symbols: ["check_send", "max_transfer"] }
+}

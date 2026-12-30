@@ -28,5 +28,5 @@ pub service Store {
     /// Reads both balances, applies the rules in `settle`, and saves the result with a history record.
     /// All in one step: no other transfer can run in the middle.
     /// If `key` was used before, the money has already moved, so nothing happens.
-    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str, key: Option<str>) fails { TransferError, StoreError }
+    fn move_money(from: u64, to: u64, amount: rules.Amount, sent_at: str, key: Option<str>) fails { TransferError, StoreError }
 }

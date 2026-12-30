@@ -1,0 +1,6 @@
+namespace wallet
+
+// The rules for the amount of a transfer are in `rules/`, because the browser uses them too.
+
+/// The most a new account can start with: 1,000,000 taka, in paisa.
+pub const MAX_OPENING: u64 = 100000000

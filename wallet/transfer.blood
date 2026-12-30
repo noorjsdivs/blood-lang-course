@@ -4,7 +4,7 @@ namespace wallet
 /// `needs` lists what it touches outside itself: the store and the clock, nothing else.
 ///
 /// `key` names this one request. If the answer got lost, send again with the same key: the money moves only once.
-pub fn send(from: u64, to: u64, amount: Amount, key: Option<str> = .None) needs { Store, std.sys.Clock } fails { TransferError, StoreError } {
+pub fn send(from: u64, to: u64, amount: rules.Amount, key: Option<str> = .None) needs { Store, std.sys.Clock } fails { TransferError, StoreError } {
     if from == to { fail .SameAccount }
     // One call, not "read, then save": between two calls, another transfer could change the balance.
     Store.move_money(from, to, amount, now(), key)?
@@ -12,10 +12,10 @@ pub fn send(from: u64, to: u64, amount: Amount, key: Option<str> = .None) needs 
 
 /// The rules of a transfer: both accounts exist, and the sender has enough. Returns the new balances.
 /// A store must call this while nobody else can change these two accounts.
-pub fn settle(found_sender: Option<Account>, found_receiver: Option<Account>, from: u64, to: u64, amount: Amount) -> (Account, Account) fails { TransferError } {
+pub fn settle(found_sender: Option<Account>, found_receiver: Option<Account>, from: u64, to: u64, amount: rules.Amount) -> (Account, Account) fails { TransferError } {
     let sender = found_sender.clone() ?? fail .AccountNotFound { id: from }
     let receiver = found_receiver.clone() ?? fail .AccountNotFound { id: to }
-    if sender.paisa < amount { fail .InsufficientFunds { balance: sender.paisa, needed: amount } }
+    if !rules.can_pay(sender.paisa, amount) { fail .InsufficientFunds { balance: sender.paisa, needed: amount } }
 
     sender.paisa -= amount
     receiver.paisa += amount
@@ -23,7 +23,7 @@ pub fn settle(found_sender: Option<Account>, found_receiver: Option<Account>, fr
 }
 
 /// A key was used before. Is this the same request again, or a different one by mistake?
-pub fn check_repeat(done: Transfer, from: u64, to: u64, amount: Amount) fails { TransferError } {
+pub fn check_repeat(done: Transfer, from: u64, to: u64, amount: rules.Amount) fails { TransferError } {
     if done.from_id != from || done.to_id != to || done.paisa != amount { fail .KeyReused }
 }
 
@@ -33,7 +33,7 @@ fn now() -> str needs { std.sys.Clock } {
 }
 
 /// Like `send`, but a refusal comes back as a value. Only a storage problem still fails.
-pub fn try_send(from: u64, to: u64, amount: Amount, key: Option<str> = .None) -> Result<(), TransferError> needs { Store, std.sys.Clock } fails { StoreError } {
+pub fn try_send(from: u64, to: u64, amount: rules.Amount, key: Option<str> = .None) -> Result<(), TransferError> needs { Store, std.sys.Clock } fails { StoreError } {
     try {
         send(from, to, amount, key)?
         .Ok(())
