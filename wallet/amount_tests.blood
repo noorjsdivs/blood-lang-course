@@ -1,0 +1,14 @@
+namespace wallet
+
+test "the smallest and largest amounts are allowed" {
+    assert Amount.check(1).is_some()
+    assert Amount.check(MAX_TRANSFER).is_some()
+}
+
+test "zero is not an amount" {
+    assert Amount.check(0).is_none()
+}
+
+test "one paisa over the maximum is not an amount" {
+    assert Amount.check(MAX_TRANSFER + 1).is_none()
+}

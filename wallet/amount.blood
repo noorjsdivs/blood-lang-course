@@ -1,0 +1,8 @@
+namespace wallet
+
+/// The most one transfer can move: 25,000 taka, in paisa.
+pub const MAX_TRANSFER: u64 = 2500000
+
+/// An amount that is safe to send: more than 0, up to the maximum.
+/// A function that takes an `Amount` never has to check this again.
+pub type Amount = u64 where self > 0 && self <= MAX_TRANSFER

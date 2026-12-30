@@ -51,3 +51,15 @@ The four we tried on blood-lang.org return 404. Upstream: https://github.com/ano
 
 https://github.com/anomalyco/blood/issues/12450 says symlinks in `node_modules` make `blood check` fail.
 A small test with one symlink in `web/node_modules` passed. Test again with a real `pnpm install` in ch10.
+
+## `blood test` can pass while `main` does not compile
+
+Tests check only the code they use. In chapter 2 all 8 tests passed while `main.blood` had a type error.
+
+**Workaround:** always run `blood check` as well.
+
+## A list of numbers in a `for` loop needs a type
+
+`for paisa in [25050, 0]` fails with `untyped_literal`.
+
+**Workaround:** name the list first: `let requests: Vec<u64> = [25050, 0]`.

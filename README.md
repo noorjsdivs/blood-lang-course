@@ -46,6 +46,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | Tag | Topic |
 |---|---|
 | [ch01](docs/ch01.md) | Setup and first transfer in the terminal |
+| [ch02](docs/ch02.md) | Refinement types for amounts |
 
 ## Other files
 

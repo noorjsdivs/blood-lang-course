@@ -7,16 +7,23 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     ]
     show("Before", accounts)?
 
-    let sent = send(mut accounts, 1, 2, 25050)
-    std.sys.Stdio.write_out("\nRahim sends Karima ${taka(25050)}: ${outcome(sent)}\n")?
+    std.sys.Stdio.write_out("\nRahim sends Karima:\n")?
+    // Plain numbers, as they would arrive from a form: fine, zero, over the limit, over the balance.
+    let requests: Vec<u64> = [25050, 0, 2500001, 2000000]
+    for paisa in requests {
+        let result = try_send(mut accounts, 1, 2, paisa)
+        std.sys.Stdio.write_out("  ${taka(paisa)} taka: $result\n")?
+    }
 
-    let too_much = send(mut accounts, 1, 2, 9999900)
-    std.sys.Stdio.write_out("Rahim sends Karima ${taka(9999900)}: ${outcome(too_much)}\n\n")?
-
+    std.sys.Stdio.write_out("\n")?
     show("After", accounts)?
 }
 
-fn outcome(sent: bool) -> str { if sent { "done" } else { "refused" } }
+/// Turns a plain number into an `Amount` once, here at the edge. `send` can then trust it.
+fn try_send(mut accounts: Vec<Account>, from: u64, to: u64, paisa: u64) -> str {
+    let .Some(amount) = Amount.check(paisa) else { return "not a valid amount" }
+    if send(mut accounts, from, to, amount) { "done" } else { "refused" }
+}
 
 fn show(title: str, accounts: Vec<Account>) needs { std.sys.Stdio } fails { std.sys.IoError } {
     std.sys.Stdio.write_out("$title\n")?
