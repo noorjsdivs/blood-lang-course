@@ -1,17 +1,20 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { type Account, sendMoney } from "../lib/api";
-import { formatPaisa, parseTaka } from "../lib/money";
+import { previewSend } from "../lib/calc";
+import { formatPaisa, parseTaka, toInput } from "../lib/money";
 import { AccountSelect } from "./account-select";
 
-type Props = { account: Account; accounts: Account[]; onDone: () => Promise<void> };
+type Props = { account: Account; accounts: Account[]; onSent: (to: number) => void; onDone: () => Promise<void> };
 type Result = { ok: boolean; text: string };
 
-export function SendForm({ account, accounts, onDone }: Props) {
+export function SendForm({ account, accounts, onSent, onDone }: Props) {
   const others = accounts.filter((a) => a.id !== account.id);
   const [to, setTo] = useState(others[0]?.id ?? 0);
   const [amount, setAmount] = useState("");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+
+  const typed = parseTaka(amount);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -28,6 +31,7 @@ export function SendForm({ account, accounts, onDone }: Props) {
       const name = accounts.find((a) => a.id === to)?.name;
       setResult({ ok: true, text: `Sent ${formatPaisa(paisa)} to ${name}.` });
       setAmount("");
+      onSent(to);
     } catch (error) {
       setResult({ ok: false, text: error instanceof Error ? error.message : "Something went wrong." });
     }
@@ -37,12 +41,12 @@ export function SendForm({ account, accounts, onDone }: Props) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="@container rounded-md bg-sheet p-5 sm:p-8">
-      <h2 className="mb-5 text-xl font-bold">Send money</h2>
-      <div className="grid gap-5 @md:grid-cols-2">
+    <form onSubmit={submit} noValidate className="@container self-start rounded-2xl bg-panel p-5 sm:p-6">
+      <h2 className="mb-3 text-xl font-bold">Send money</h2>
+      <div className="grid gap-4 @sm:grid-cols-2">
         <div className="grid min-w-0 gap-1.5">
           <span aria-hidden>To</span>
-          <AccountSelect label="To" accounts={others} value={to} onChange={setTo} className="w-full border-soft bg-white" />
+          <AccountSelect label="To" accounts={others} value={to} onChange={setTo} className="w-full border-field bg-raised" />
         </div>
         <label className="grid min-w-0 gap-1.5">
           <span>Amount in taka</span>
@@ -54,21 +58,44 @@ export function SendForm({ account, accounts, onDone }: Props) {
             placeholder="250.50"
             aria-invalid={result?.ok === false}
             aria-describedby="send-result"
-            className="h-12 w-full rounded-md border border-soft bg-white px-3 text-lg tabular-nums"
+            className="h-12 w-full rounded-xl border border-field bg-raised px-4 text-lg tabular-nums"
           />
         </label>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {[10000, 50000].map((paisa) => (
+          <Quick key={paisa} onClick={() => setAmount(toInput(paisa))}>{formatPaisa(paisa).replace(".00", "")}</Quick>
+        ))}
+        <Quick onClick={() => setAmount(toInput(account.paisa))}>All of it</Quick>
+        <p className="grow text-right tabular-nums"><Hint balance={account.paisa} paisa={typed} /></p>
       </div>
       <button
         type="submit"
         disabled={sending}
-        className="mt-6 min-h-12 w-full cursor-pointer rounded-md bg-ink py-3 text-lg font-semibold text-white hover:bg-black disabled:cursor-default disabled:opacity-60"
+        className="mt-4 min-h-12 w-full cursor-pointer rounded-xl bg-action py-3 text-lg font-semibold text-on-action transition active:scale-[0.98] disabled:cursor-default disabled:opacity-60"
       >
         {sending ? "Sending…" : "Send money"}
       </button>
       {/* Always on the page, so screen readers announce the text when it changes. */}
-      <p id="send-result" role="status" className={`mt-4 min-h-7 font-medium ${result?.ok ? "text-gain" : "text-alert"}`}>
+      <p id="send-result" role="status" className={`mt-3 min-h-7 font-medium ${result?.ok ? "text-gain" : "text-alert"}`}>
         {result?.text}
       </p>
     </form>
   );
+}
+
+function Quick({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="min-h-11 cursor-pointer rounded-full bg-raised px-4 font-medium transition-colors hover:bg-line">
+      {children}
+    </button>
+  );
+}
+
+/** Says what will be left, while the person is still typing. */
+function Hint({ balance, paisa }: { balance: number; paisa: number | null }) {
+  if (!paisa) return <span className="text-soft">Balance {formatPaisa(balance)}</span>;
+  const preview = previewSend(balance, paisa);
+  if (preview.ok) return <span>{formatPaisa(preview.left)} left after this</span>;
+  return <span className="text-alert">{formatPaisa(preview.missing)} too much</span>;
 }

@@ -17,3 +17,8 @@ export function parseTaka(text: string): number | null {
   const [, taka = "0", rest = ""] = match;
   return Number(taka) * 100 + Number(rest.padEnd(2, "0"));
 }
+
+/** 74950 becomes "749.50": the way a person would type it, for the form. */
+export function toInput(paisa: number): string {
+  return `${Math.floor(paisa / 100)}.${String(paisa % 100).padStart(2, "0")}`;
+}

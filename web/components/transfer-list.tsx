@@ -17,7 +17,7 @@ export function TransferList({ account, accounts, transfers }: Props) {
           {transfers.map((t) => {
             const sent = t.from_id === account.id;
             return (
-              <li key={t.id} className="flex items-baseline justify-between gap-4 py-4">
+              <li key={t.id} className="flex animate-[arrive_900ms_ease-out] items-baseline justify-between gap-4 px-2 py-4">
                 <div className="min-w-0">
                   <p className="truncate text-lg font-medium">{sent ? `To ${nameOf(t.to_id)}` : `From ${nameOf(t.from_id)}`}</p>
                   <p className="text-soft">{localTime(t.sent_at)}</p>

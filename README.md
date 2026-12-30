@@ -76,7 +76,7 @@ Amounts are in paisa: 25050 is 250.50 taka.
 |---|---|
 | `blood test` | The wallet: unit tests, property tests and the model check |
 | `node --test tests/*.test.mjs` | The running API, with many transfers at once. Build it first, see below |
-| `pnpm --dir web test` | Reading and showing amounts in the dashboard |
+| `pnpm --dir web test` | The sums and amounts in the dashboard |
 
 ```bash
 blood build wallet.seed.main -o bin/seed
@@ -105,6 +105,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | [ch08](docs/ch08.md) | The fix: the model check passes |
 | [ch09](docs/ch09.md) | HTTP API |
 | [ch10](docs/ch10.md) | React dashboard |
+| [ch11](docs/ch11.md) | 3D coins, animation and themes |
 
 ## Other files
 

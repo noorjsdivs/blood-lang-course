@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Account, getAccounts, getTransfers, type Transfer } from "../lib/api";
-import { BalanceNote } from "./balance-note";
+import { CoinStage } from "./coins/coin-stage";
+import type { Flight } from "./coins/scene";
 import { SendForm } from "./send-form";
 import { TransferList } from "./transfer-list";
+import { WalletSummary } from "./wallet-summary";
 
 /** One account together with its own transfers, so the page never mixes two accounts. */
 type View = { account: Account; accounts: Account[]; transfers: Transfer[] };
@@ -12,6 +14,7 @@ type View = { account: Account; accounts: Account[]; transfers: Transfer[] };
 export function Dashboard() {
   const [view, setView] = useState<View | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [flight, setFlight] = useState<Flight | null>(null);
   const wanted = useRef<number | null>(null);
   const requests = useRef(0);
 
@@ -36,11 +39,11 @@ export function Dashboard() {
   useEffect(() => void load(), [load]);
 
   if (!view) {
-    if (!problem) return <p className="text-soft">Loading the wallet…</p>;
+    if (!problem) return <p className="mt-10 text-soft">Loading the wallet…</p>;
     return (
-      <div role="alert" className="rounded-lg border-2 border-alert bg-sheet p-6">
+      <div role="alert" className="mt-8 rounded-2xl border border-alert bg-panel p-6">
         <p className="mb-4 text-lg">{problem}</p>
-        <button type="button" onClick={() => void load()} className="cursor-pointer rounded-md bg-ink px-5 py-2 text-white">
+        <button type="button" onClick={() => void load()} className="min-h-12 cursor-pointer rounded-xl bg-action px-6 font-semibold text-on-action">
           Try again
         </button>
       </div>
@@ -49,17 +52,21 @@ export function Dashboard() {
 
   const { account, accounts, transfers } = view;
   return (
-    // Phone: one column. Tablet: the note on top, then the form next to the history.
-    // Laptop and larger: the note and the form on the left, the history on the right.
-    <main className="grid items-start gap-6 md:grid-cols-2 md:gap-8 xl:grid-cols-[1.15fr_1fr] xl:grid-rows-[auto_1fr] xl:gap-x-14">
-      <div className="min-w-0 md:col-span-2 xl:col-span-1">
-        <BalanceNote account={account} accounts={accounts} onSwitch={load} />
+    // Phone: one column. Wide screens: the wallet and the form on the left, the coins on the right.
+    <main className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[auto_1fr]">
+      <WalletSummary account={account} accounts={accounts} transfers={transfers} onSwitch={load} />
+      <div className="-my-2 min-w-0 h-[min(80vw,26rem)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-full lg:max-h-[40rem] lg:min-h-[28rem]">
+        <CoinStage accounts={accounts} activeId={account.id} flight={flight} onPick={load} />
       </div>
-      <div className="min-w-0 xl:col-start-1">
-        {/* The key gives every account its own empty form. */}
-        <SendForm key={account.id} account={account} accounts={accounts} onDone={() => load()} />
-      </div>
-      <div className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+      {/* The key gives every account its own empty form. */}
+      <SendForm
+        key={account.id}
+        account={account}
+        accounts={accounts}
+        onSent={(to) => setFlight((old) => ({ key: (old?.key ?? 0) + 1, from: account.id, to }))}
+        onDone={() => load()}
+      />
+      <div className="min-w-0 lg:col-span-2">
         {problem && <p role="alert" className="mb-4 text-alert">{problem}</p>}
         <TransferList account={account} accounts={accounts} transfers={transfers} />
       </div>
