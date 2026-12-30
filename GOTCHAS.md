@@ -79,3 +79,9 @@ We found no documented way to catch "any `TransferError`" as one value.
 
 **Better, since chapter 5:** `StoreError` is a struct with one shape. Catch it first, and a last arm such as
 `refusal => .Err(refusal)` then holds any `TransferError`.
+
+## A shrunk property failure is only a list of numbers
+
+`verify.property` reports `draws [1, 1, 0, 99]`, which is hard to read.
+
+**Workaround:** call `t.show("transfer", "...")` in the test. The final example then prints your text after `trace:`.

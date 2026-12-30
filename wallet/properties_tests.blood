@@ -1,0 +1,70 @@
+namespace wallet
+
+// We write the rule, and Blood picks the transfers: 200 random histories for each test.
+// If one breaks the rule, Blood shrinks it to a small example.
+
+/// Three accounts with 1000, 500 and 0 paisa.
+fn three_accounts() needs { Store } fails { StoreError } {
+    let _ = Store.create_account("Rahim", 1000)?
+    let _ = Store.create_account("Karima", 500)?
+    let _ = Store.create_account("Nadia", 0)?
+}
+
+/// Up to 20 random transfers. Some are refused, and that is part of the test:
+/// account 4 does not exist, and many amounts are more than the balance.
+fn random_transfers(mut t: std.Tape) needs { Store, std.sys.Clock } fails { StoreError } {
+    for _ in 0..t.pick(21) {
+        let from = 1 + t.pick(4)
+        let to = 1 + t.pick(4)
+        let .Some(amount) = Amount.check(1 + t.pick(1200)) else { continue }
+        // Printed only for the final, smallest failing example.
+        t.show("transfer", "account $from -> account $to, ${taka(amount)} taka")
+        let _ = try_send(from, to, amount)?
+    }
+}
+
+fn total() -> u64 needs { Store } fails { StoreError } {
+    Store.all_accounts()?.fold(0) { sum, a => sum + a.paisa }
+}
+
+/// Replays an account's history from its opening balance. Signed, so it could go below zero.
+/// Returns the lowest and the final balance.
+fn replay(id: u64, opening: i64) -> (i64, i64) needs { Store } fails { StoreError } {
+    let history = Store.transfers_of(id)?
+    history.reverse()
+    let lowest = opening
+    let balance = opening
+    for t in history {
+        if t.from_id == id { balance -= t.paisa.to_i64() }
+        if t.to_id == id { balance += t.paisa.to_i64() }
+        lowest = std.num.min(lowest, balance)
+    }
+    (lowest, balance)
+}
+
+test "transfers never change the total amount of money" {
+    verify.property(name: "total money", seed: 1, trials: 200) { mut t =>
+        provide { Fakes } {
+            three_accounts()?
+            random_transfers(mut t)?
+            total()? == 1500
+        }
+    }
+}
+
+test "no balance ever goes below zero" {
+    verify.property(name: "never below zero", seed: 2, trials: 200) { mut t =>
+        provide { Fakes } {
+            three_accounts()?
+            random_transfers(mut t)?
+            let ok = true
+            let openings: Vec<i64> = [1000, 500, 0]
+            for i in 0..3u64 {
+                let (lowest, last) = replay(i + 1, openings[i])?
+                let .Some(account) = Store.find_account(i + 1)? else { return false }
+                if lowest < 0 || last != account.paisa.to_i64() { ok = false }
+            }
+            ok
+        }
+    }
+}
