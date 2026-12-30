@@ -1,0 +1,49 @@
+namespace wallet
+
+// The real SQL engine, in memory. Only the store's own tests need it.
+layer RealSql = { std.sys.Clock.Test, std.sys.Random.Fixed, sql.sqlite.Memory, Store.Sqlite }
+
+/// What every store must do. The fake is only useful if it behaves like the real one.
+fn check_store() needs { Store, std.test.Asserts } fails { StoreError } {
+    let rahim = Store.create_account("Rahim", 1000)?
+    let karima = Store.create_account("Karima", 500)?
+    let _ = Store.create_account("Nadia", 0)?
+    assert rahim == Account { id: 1, name: "Rahim", paisa: 1000 }
+    assert Store.find_account(2)? == .Some(karima.clone())
+    assert Store.find_account(99)?.is_none()
+
+    Store.save_transfer(Account { paisa: 700, ..rahim }, Account { paisa: 800, ..karima }, 300, "first")?
+    Store.save_transfer(Account { id: 2, name: "Karima", paisa: 750 }, Account { id: 1, name: "Rahim", paisa: 750 }, 50, "second")?
+    assert Store.all_accounts()?.map { a => a.paisa } == [750, 750, 0]
+
+    let history = Store.transfers_of(1)?
+    assert history == [
+        Transfer { id: 2, from_id: 2, to_id: 1, paisa: 50, sent_at: "second" },
+        Transfer { id: 1, from_id: 1, to_id: 2, paisa: 300, sent_at: "first" },
+    ]
+    assert Store.transfers_of(3)?.len() == 0
+}
+
+test "the fake store follows the rules" {
+    provide { Store.Fake } { check_store()? }
+}
+
+test "the SQLite store follows the same rules" {
+    provide { RealSql } {
+        create_tables()?
+        check_store()?
+    }
+}
+
+test "if the history cannot be saved, SQLite keeps the old balances" {
+    provide { RealSql } {
+        create_tables()?
+        let rahim = Store.create_account("Rahim", 1000)?
+        let karima = Store.create_account("Karima", 500)?
+        // Without this table the third write fails, after both balances were updated.
+        sql.exec_script("DROP TABLE transfers")?
+        let result = try Store.save_transfer(Account { paisa: 700, ..rahim }, Account { paisa: 800, ..karima }, 300, "now")
+        assert result.is_err()
+        assert Store.all_accounts()?.map { a => a.paisa } == [1000, 500]
+    }
+}

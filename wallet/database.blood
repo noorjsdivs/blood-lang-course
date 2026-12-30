@@ -22,7 +22,7 @@ pub fn create_tables() needs { sql.Db } fails { sql.Error } {
             from_id INTEGER NOT NULL REFERENCES accounts(id),
             to_id INTEGER NOT NULL REFERENCES accounts(id),
             paisa INTEGER NOT NULL,
-            sent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            sent_at TEXT NOT NULL
         );
     """)?
 }

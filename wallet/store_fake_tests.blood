@@ -1,0 +1,49 @@
+namespace wallet
+
+struct FakeData { accounts: Vec<Account>, transfers: Vec<Transfer> }
+
+/// A store that is only two lists in memory. No SQL, no file.
+layer Store.Fake: Store {
+    let data: std.sync.Shared<std.sync.Mutex<FakeData>> = std.sync.Shared.new_mutex<FakeData>(FakeData { accounts: [], transfers: [] })
+
+    fn create_account(name: str, paisa: u64) -> Account {
+        std.sync.Shared.with_mutex(data, { mut d =>
+            let made = Account { id: d.accounts.len() + 1, name: name.clone(), paisa }
+            d.accounts.push(made.clone())
+            made
+        })
+    }
+
+    fn all_accounts() -> Vec<Account> { std.sync.Shared.with_mutex(data, { d => d.accounts.clone() }) }
+
+    fn find_account(id: u64) -> Option<Account> {
+        std.sync.Shared.with_mutex(data, { d => d.accounts.find { a => a.id == id } })
+    }
+
+    fn transfers_of(id: u64) -> Vec<Transfer> {
+        std.sync.Shared.with_mutex(data, { d =>
+            let mine = d.transfers.filter { t => t.from_id == id || t.to_id == id }
+            mine.reverse()
+            mine
+        })
+    }
+
+    fn save_transfer(from: Account, to: Account, paisa: u64, sent_at: str) {
+        std.sync.Shared.with_mutex(data, { mut d =>
+            for a in mut d.accounts {
+                if a.id == from.id { a.paisa = from.paisa }
+                if a.id == to.id { a.paisa = to.paisa }
+            }
+            let id = d.transfers.len() + 1
+            d.transfers.push(Transfer { id, from_id: from.id, to_id: to.id, paisa, sent_at: sent_at.clone() })
+        })
+    }
+}
+
+/// Wraps another store and breaks one thing: saving. `..` keeps everything else.
+layer Store.DiskFull: Store needs { Store } {
+    fn save_transfer(from: Account, to: Account, paisa: u64, sent_at: str) fails { StoreError } {
+        fail StoreError { reason: "disk full" }
+    }
+    ..
+}

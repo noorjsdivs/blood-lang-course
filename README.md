@@ -63,6 +63,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | [ch02](docs/ch02.md) | Refinement types for amounts |
 | [ch03](docs/ch03.md) | Typed errors |
 | [ch04](docs/ch04.md) | SQLite storage |
+| [ch05](docs/ch05.md) | Effects and fake services in tests |
 
 ## Other files
 

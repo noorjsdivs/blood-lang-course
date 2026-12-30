@@ -1,0 +1,31 @@
+namespace wallet
+
+/// The real store. `$name` inside sql"..." is sent as a separate value, never pasted into the SQL text.
+pub layer Store.Sqlite: Store needs { sql.Db } {
+    fn create_account(name: str, paisa: u64) -> Account fails { StoreError } {
+        sql"INSERT INTO accounts(name, paisa) VALUES($name, $paisa) RETURNING id, name, paisa".returning_one<Account>() catch { e => fail store_error(e) }
+    }
+
+    fn all_accounts() -> Vec<Account> fails { StoreError } {
+        sql"SELECT id, name, paisa FROM accounts ORDER BY id".query_as<Account>() catch { e => fail store_error(e) }
+    }
+
+    fn find_account(id: u64) -> Option<Account> fails { StoreError } {
+        sql"SELECT id, name, paisa FROM accounts WHERE id = $id".query_opt<Account>() catch { e => fail store_error(e) }
+    }
+
+    fn transfers_of(id: u64) -> Vec<Transfer> fails { StoreError } {
+        sql"SELECT id, from_id, to_id, paisa, sent_at FROM transfers WHERE from_id = $id OR to_id = $id ORDER BY id DESC".query_as<Transfer>() catch { e => fail store_error(e) }
+    }
+
+    fn save_transfer(from: Account, to: Account, paisa: u64, sent_at: str) fails { StoreError } {
+        sql.tx_write { mut tx =>
+            let _ = tx.exec(sql"UPDATE accounts SET paisa = ${from.paisa} WHERE id = ${from.id}")?
+            let _ = tx.exec(sql"UPDATE accounts SET paisa = ${to.paisa} WHERE id = ${to.id}")?
+            let _ = tx.exec(sql"INSERT INTO transfers(from_id, to_id, paisa, sent_at) VALUES(${from.id}, ${to.id}, $paisa, $sent_at)")?
+        } catch { e => fail store_error(e) }
+    }
+}
+
+/// The rest of the wallet should not have to know about SQL errors.
+fn store_error(e: sql.Error) -> StoreError { StoreError { reason: "$e" } }

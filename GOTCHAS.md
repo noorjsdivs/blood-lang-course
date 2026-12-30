@@ -75,4 +75,7 @@ Tests check only the code they use. In chapter 2 all 8 tests passed while `main.
 `try f()` works when `f` has one error type. `send` has two: `TransferError` and `sql.Error`.
 We found no documented way to catch "any `TransferError`" as one value.
 
-**Workaround:** `try_send` names each variant, and `_ => ?` passes database errors on.
+**Workaround in chapter 4:** `try_send` names each variant, and `_ => ?` passes database errors on.
+
+**Better, since chapter 5:** `StoreError` is a struct with one shape. Catch it first, and a last arm such as
+`refusal => .Err(refusal)` then holds any `TransferError`.

@@ -7,18 +7,19 @@ send FROM TO PAISA       move money
 history ID               list an account's transfers
 """
 
-pub fn main() fails { std.sys.IoError, sql.Error } {
-    provide { std.sys.Host, sql.sqlite.Open(DATABASE, .{}) } {
+pub fn main() fails { std.sys.IoError, sql.Error, StoreError } {
+    // The only place that picks the real clock, database file and store.
+    provide { std.sys.Host, sql.sqlite.Open(DATABASE, .{}), Store.Sqlite } {
         open_wallet()?
         std.sys.Stdio.write_out(run(std.os.args())?)?
     }
 }
 
 /// Runs one command and returns the text to print.
-fn run(args: Vec<str>) -> str needs { sql.Db } fails { sql.Error } {
+fn run(args: Vec<str>) -> str needs { Store, std.sys.Clock } fails { StoreError } {
     if args.len() == 1 && args[0] == "accounts" { return list_accounts()? }
     if args.len() == 3 && args[0] == "create" {
-        let made = create_account(args[1], number(args[2]))?
+        let made = Store.create_account(args[1], number(args[2]))?
         return "account ${made.id} is open for ${made.name}\n"
     }
     if args.len() == 4 && args[0] == "send" {
@@ -31,7 +32,7 @@ fn run(args: Vec<str>) -> str needs { sql.Db } fails { sql.Error } {
 /// Text that is not a number becomes 0, which is never a valid account or amount.
 fn number(text: str) -> u64 { std.num.parse_u64(text) ?? 0 }
 
-fn send_command(from: u64, to: u64, paisa: u64) -> str needs { sql.Db } fails { sql.Error } {
+fn send_command(from: u64, to: u64, paisa: u64) -> str needs { Store, std.sys.Clock } fails { StoreError } {
     let .Some(amount) = Amount.check(paisa) else { return "refused: not a valid amount\n" }
     match try_send(from, to, amount)? {
         .Ok(_) => "sent ${taka(paisa)} taka\n"
@@ -39,15 +40,15 @@ fn send_command(from: u64, to: u64, paisa: u64) -> str needs { sql.Db } fails { 
     }
 }
 
-fn list_accounts() -> str needs { sql.Db } fails { sql.Error } {
+fn list_accounts() -> str needs { Store } fails { StoreError } {
     let out = ""
-    for a in all_accounts()? { out.push("${a.id}  ${a.name}: ${taka(a.paisa)} taka\n") }
+    for a in Store.all_accounts()? { out.push("${a.id}  ${a.name}: ${taka(a.paisa)} taka\n") }
     out
 }
 
-fn list_transfers(id: u64) -> str needs { sql.Db } fails { sql.Error } {
+fn list_transfers(id: u64) -> str needs { Store } fails { StoreError } {
     let out = ""
-    for t in transfers_of(id)? {
+    for t in Store.transfers_of(id)? {
         out.push("${t.sent_at}  account ${t.from_id} -> account ${t.to_id}: ${taka(t.paisa)} taka\n")
     }
     out
