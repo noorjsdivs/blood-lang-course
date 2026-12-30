@@ -8,3 +8,7 @@ node_modules/
 spikes/bin/
 .DS_Store
 /bin/
+# Written by Next.js and TypeScript
+web/AGENTS.md
+web/next-env.d.ts
+*.tsbuildinfo

@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-anek), system-ui, sans-serif;
+  --color-paper: #e9eeec;
+  --color-sheet: #fbfcfb;
+  --color-ink: #17262c;
+  --color-soft: #53656b;
+  --color-line: #cbd6d2;
+  --color-gain: #1b6a4c;
+  --color-alert: #a32018;
+}
+
+/* 16px on a phone, growing to 20px on a 1080p screen, so it is easy to read in a video.
+   Tailwind sizes are based on this, so spacing grows with the text. */
+html {
+  font-size: clamp(1rem, 0.88rem + 0.4vw, 1.25rem);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* In the base layer, so Tailwind classes such as outline-none can still change it. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+}

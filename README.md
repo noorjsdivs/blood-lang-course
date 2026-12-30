@@ -10,6 +10,7 @@ A mini "send money" wallet written in [Blood](https://blood-lang.org), built one
 
 - macOS 15+ on Apple Silicon with Xcode Command Line Tools. Blood also supports Linux, but this project was only tested on macOS.
 - Blood 0.0.28. The version is pinned in `workspace.blood`.
+- Node.js 24 and pnpm, for the dashboard and the API tests.
 
 Install Blood:
 
@@ -31,17 +32,33 @@ export PATH="$HOME/.blood/bin:$PATH"
 
 ## Run it
 
-```bash
-blood test
-```
+You need two terminals, both in this folder. The first run downloads packages, so it needs the internet.
 
-Add 3 demo users:
+**Terminal 1: the API.** Add 3 demo users, then start it on port 8080:
 
 ```bash
 blood run wallet.seed.main
 ```
 
-List the accounts, then send 250.50 taka (25050 paisa) from account 1 to account 2:
+```bash
+blood run wallet.server.main
+```
+
+**Terminal 2: the dashboard.**
+
+```bash
+pnpm --dir web install
+```
+
+```bash
+pnpm --dir web dev
+```
+
+Open <http://127.0.0.1:3000>.
+
+Your data is saved in `wallet.db`. To start again, stop the API, delete that file and add the demo users again.
+
+You can also use the wallet without the browser:
 
 ```bash
 blood run wallet.main -- accounts
@@ -51,7 +68,26 @@ blood run wallet.main -- accounts
 blood run wallet.main -- send 1 2 25050
 ```
 
-Your data is saved in `wallet.db`. The first run downloads two Blood packages, so it needs the internet.
+Amounts are in paisa: 25050 is 250.50 taka.
+
+## Test it
+
+| Command | What it tests |
+|---|---|
+| `blood test` | The wallet: unit tests, property tests and the model check |
+| `node --test tests/*.test.mjs` | The running API, with many transfers at once. Build it first, see below |
+| `pnpm --dir web test` | Reading and showing amounts in the dashboard |
+
+```bash
+blood build wallet.seed.main -o bin/seed
+```
+
+```bash
+blood build wallet.server.main -o bin/server
+```
+
+The model check proves that a small model of two transfers never spends money twice. It does not prove the whole app.
+See [chapter 8](docs/ch08.md).
 
 ## Chapters
 
@@ -68,6 +104,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | [ch07](docs/ch07.md) | The double-spend bug, found by the model checker (one test fails on purpose) |
 | [ch08](docs/ch08.md) | The fix: the model check passes |
 | [ch09](docs/ch09.md) | HTTP API |
+| [ch10](docs/ch10.md) | React dashboard |
 
 ## Other files
 

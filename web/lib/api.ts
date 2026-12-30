@@ -1,0 +1,41 @@
+// The same shapes as in wallet/account.blood, wallet/store.blood and wallet/api.blood.
+export type Account = { id: number; name: string; paisa: number };
+export type Transfer = { id: number; from_id: number; to_id: number; paisa: number; sent_at: string };
+
+/** An error with a message we can show to a person. */
+export class ApiError extends Error {}
+
+export const getAccounts = () => request<Account[]>("/accounts");
+export const getTransfers = (id: number) => request<Transfer[]>(`/accounts/${id}/transfers`);
+
+/** Returns the sender's account with its new balance. */
+export const sendMoney = (from: number, to: number, paisa: number) =>
+  request<Account>("/transfers", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to, paisa }),
+  });
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`/api${path}`, { cache: "no-store", ...options }).catch(() => null);
+  // When the Blood API is not running, Next.js answers with an error page that is not JSON.
+  const body: unknown = await response?.json().catch(() => null);
+  if (!response || body === null || body === undefined) {
+    throw new ApiError("The wallet API is not answering. Is it running on port 8080?");
+  }
+  if (!response.ok) throw new ApiError(messageFrom(body));
+  return body as T;
+}
+
+/** Our errors carry a `message`. Errors from Blood's http package carry a `detail`. */
+function messageFrom(body: unknown): string {
+  if (typeof body === "object" && body !== null) {
+    if ("message" in body && typeof body.message === "string") return sentence(body.message);
+    if ("detail" in body && typeof body.detail === "string") return sentence(body.detail);
+  }
+  return "The wallet API refused this request.";
+}
+
+function sentence(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+}
