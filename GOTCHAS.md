@@ -110,3 +110,9 @@ SQLite's integers are signed. `GET /accounts/18446744073709551615` answers 500 i
 `Shared.with_mutex` did not pass on an error with `?` in our code, although the concurrency guide says it forwards `fails`.
 
 **Workaround:** return a `Result` from the closure and use `result?` outside it. See `wallet/store_fake_tests.blood`.
+
+## `Map.get` fails instead of returning an `Option`
+
+`if keys.get(k) is .Some(v)` does not compile: `get` raises `std.NotFound` when the key is missing.
+
+**Workaround:** `if (try keys.get(k)) is .Ok(v)`. The brackets matter: without them, `v` is not bound.

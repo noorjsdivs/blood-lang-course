@@ -3,16 +3,27 @@ export type Account = { id: number; name: string; paisa: number };
 export type Transfer = { id: number; from_id: number; to_id: number; paisa: number; sent_at: string };
 
 /** An error with a message we can show to a person. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** True if the API refused the request, so we know that nothing happened. */
+  refused: boolean;
+
+  constructor(message: string, refused: boolean) {
+    super(message);
+    this.refused = refused;
+  }
+}
 
 export const getAccounts = () => request<Account[]>("/accounts");
 export const getTransfers = (id: number) => request<Transfer[]>(`/accounts/${id}/transfers`);
 
-/** Returns the sender's account with its new balance. */
-export const sendMoney = (from: number, to: number, paisa: number) =>
+/**
+ * Returns the sender's account with its new balance.
+ * If the answer gets lost, call it again with the same key: the money moves only once.
+ */
+export const sendMoney = (from: number, to: number, paisa: number, key: string) =>
   request<Account>("/transfers", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     body: JSON.stringify({ from, to, paisa }),
   });
 
@@ -21,9 +32,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   // When the Blood API is not running, Next.js answers with an error page that is not JSON.
   const body: unknown = await response?.json().catch(() => null);
   if (!response || body === null || body === undefined) {
-    throw new ApiError("The wallet API is not answering. Is it running on port 8080?");
+    throw new ApiError("The wallet API is not answering. Is it running on port 8080?", false);
   }
-  if (!response.ok) throw new ApiError(messageFrom(body));
+  if (!response.ok) throw new ApiError(messageFrom(body), response.status < 500);
   return body as T;
 }
 

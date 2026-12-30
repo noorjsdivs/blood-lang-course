@@ -12,8 +12,10 @@ fn check_store() needs { Store, std.test.Asserts } fails { TransferError, StoreE
     assert Store.find_account(2)? == .Some(karima.clone())
     assert Store.find_account(99)?.is_none()
 
-    Store.move_money(1, 2, 300, "first")?
-    Store.move_money(2, 1, 50, "second")?
+    Store.move_money(1, 2, 300, "first", .Some("key-1"))?
+    Store.move_money(2, 1, 50, "second", .None)?
+    // The same request again: nothing moves, and nothing is added to the history.
+    Store.move_money(1, 2, 300, "later", .Some("key-1"))?
     assert Store.all_accounts()?.map { a => a.paisa } == [750, 750, 0]
 
     let history = Store.transfers_of(1)?
@@ -43,7 +45,7 @@ test "if the history cannot be saved, SQLite keeps the old balances" {
         // Without this table the third write fails, after both balances were updated.
         sql.exec_script("DROP TABLE transfers")?
         let saved = try {
-            Store.move_money(1, 2, 300, "now")?
+            Store.move_money(1, 2, 300, "now", .None)?
             true
         } catch {
             StoreError { .. } => false

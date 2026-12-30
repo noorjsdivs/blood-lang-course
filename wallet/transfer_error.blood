@@ -6,6 +6,8 @@ pub enum TransferError {
     SameAccount,
     AccountNotFound { id: u64 },
     InsufficientFunds { balance: u64, needed: u64 },
+    /// The same key came back with a different sender, receiver or amount.
+    KeyReused,
 }
 
 /// The message to show a person.
@@ -14,5 +16,6 @@ pub fn explain(error: TransferError) -> str {
         .SameAccount => "you cannot send money to yourself"
         .AccountNotFound { id } => "account $id does not exist"
         .InsufficientFunds { balance, needed } => "needs ${taka(needed)} taka, but the balance is ${taka(balance)}"
+        .KeyReused => "this key was already used for a different transfer"
     }
 }

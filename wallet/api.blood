@@ -8,6 +8,9 @@ pub struct NewAccount { name: str, paisa: u64 }
 @derive(Copy, std.Json)
 pub struct NewTransfer { from: u64, to: u64, paisa: u64 }
 
+/// Longer keys are refused, so nobody can fill the database with one.
+const MAX_KEY: u64 = 100
+
 /// Every endpoint. `@derive(http.Api)` writes the routing and the JSON code for us.
 @derive(http.Api)
 pub service Api {
@@ -24,8 +27,10 @@ pub service Api {
     fn transfers(id: u64) -> Vec<Transfer> fails { http.Answered }
 
     /// Answers with the sender's account, so a screen can show the new balance at once.
+    /// Send the same `Idempotency-Key` again if the answer got lost: the money moves only once.
     @http.post(path: "/transfers", status: 201)
-    fn send_money(input: NewTransfer) -> Account fails { http.Answered }
+    @http.headers(key: "Idempotency-Key")
+    fn send_money(input: NewTransfer, key: Option<str>) -> Account fails { http.Answered }
 }
 
 /// The API on top of the wallet. It adds no rules of its own, only status codes.
@@ -51,11 +56,14 @@ pub layer Api.Live: Api needs { Store, std.sys.Clock } {
         Store.transfers_of(id) catch { e => fail broken(e) }
     }
 
-    fn send_money(input: NewTransfer) -> Account fails { http.Answered } {
+    fn send_money(input: NewTransfer, key: Option<str>) -> Account fails { http.Answered } {
+        if key is .Some(k) {
+            if k.len() == 0 || k.len() > MAX_KEY { fail answer(422, "InvalidKey", "the key must have 1 to $MAX_KEY characters") }
+        }
         let .Some(amount) = Amount.check(input.paisa) else {
             fail answer(422, "InvalidAmount", "send between 0.01 and ${taka(MAX_TRANSFER)} taka")
         }
-        let sent = try_send(input.from, input.to, amount) catch { e => fail unsure(e) }
+        let sent = try_send(input.from, input.to, amount, key) catch { e => fail unsure(e) }
         if sent is .Err(refusal) { fail refused(refusal) }
         // The money has moved now. If reading the new balance fails, we must not say that it did not.
         let sender = Store.find_account(input.from) catch { e => fail unsure(e) }
@@ -74,6 +82,7 @@ fn refused(error: TransferError) -> http.Answered {
         .SameAccount => answer(422, "SameAccount", explain(error))
         .AccountNotFound { .. } => answer(404, "AccountNotFound", explain(error))
         .InsufficientFunds { .. } => answer(409, "InsufficientFunds", explain(error))
+        .KeyReused => answer(422, "KeyReused", explain(error))
     }
 }
 

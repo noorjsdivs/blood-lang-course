@@ -13,7 +13,7 @@ test "if the answer is lost after sending, the API does not say that no money mo
         two_accounts()?
         let message = provide { Store.CannotRead, Api.Live } {
             try {
-                let _ = Api.send_money(NewTransfer { from: 1, to: 2, paisa: 300 })?
+                let _ = Api.send_money(NewTransfer { from: 1, to: 2, paisa: 300 }, .None)?
                 "no error"
             } catch {
                 http.Answered { answer } => if answer.body is .Text(text) { text.clone() } else { "" }

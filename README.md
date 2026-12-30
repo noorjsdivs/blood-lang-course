@@ -75,7 +75,7 @@ Amounts are in paisa: 25050 is 250.50 taka.
 | Command | What it tests |
 |---|---|
 | `blood test` | The wallet: unit tests, property tests and the model check |
-| `node --test tests/*.test.mjs` | The running API, with many transfers at once. Build it first, see below |
+| `node --test tests/*.test.mjs` | The running API: many transfers at once, and lost answers. Build it first, see below |
 | `pnpm --dir web test` | The sums and amounts in the dashboard |
 
 ```bash
@@ -106,6 +106,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | [ch09](docs/ch09.md) | HTTP API |
 | [ch10](docs/ch10.md) | React dashboard |
 | [ch11](docs/ch11.md) | 3D coins, animation and themes |
+| [ch12](docs/ch12.md) | Safe retries: press Send twice, pay once |
 
 ## Other files
 

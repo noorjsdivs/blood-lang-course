@@ -1,0 +1,52 @@
+namespace wallet
+
+// The answer got lost, so the sender tries again. Did the money move once or twice?
+
+test "the same key twice moves the money once" {
+    provide { Fakes } {
+        two_accounts()?
+        send(1, 2, 300, .Some("rent"))?
+        send(1, 2, 300, .Some("rent"))?
+        assert balances()? == [700, 800]
+        assert Store.transfers_of(1)?.len() == 1
+    }
+}
+
+test "without a key, two equal transfers are two transfers" {
+    provide { Fakes } {
+        two_accounts()?
+        send(1, 2, 300)?
+        send(1, 2, 300)?
+        assert balances()? == [400, 1100]
+    }
+}
+
+test "KeyReused: the same key cannot be used for a different transfer" {
+    provide { Fakes } {
+        two_accounts()?
+        send(1, 2, 300, .Some("rent"))?
+        let result = try_send(1, 2, 301, .Some("rent"))?
+        assert result.err() == .Some(.KeyReused)
+        assert balances()? == [700, 800]
+    }
+}
+
+test "a retry works even when the balance is now too low" {
+    provide { Fakes } {
+        two_accounts()?
+        send(1, 2, 1000, .Some("everything"))?
+        // The first request emptied the account. The retry must not say "not enough money".
+        send(1, 2, 1000, .Some("everything"))?
+        assert balances()? == [0, 1500]
+    }
+}
+
+test "a refused transfer does not use up its key" {
+    provide { Fakes } {
+        two_accounts()?
+        assert try_send(1, 2, 1200, .Some("rent"))?.is_err()
+        send(2, 1, 400)?
+        send(1, 2, 1200, .Some("rent"))?
+        assert balances()? == [200, 1300]
+    }
+}

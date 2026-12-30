@@ -18,12 +18,16 @@ pub layer Store.Sqlite: Store needs { sql.Db } {
         sql"SELECT id, from_id, to_id, paisa, sent_at FROM transfers WHERE from_id = $id OR to_id = $id ORDER BY id DESC".query_as<Transfer>() catch { e => fail store_error(e) }
     }
 
-    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str) fails { TransferError, StoreError } {
+    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str, key: Option<str>) fails { TransferError, StoreError } {
         // SQL knows plain numbers, not our `Amount` type.
         let paisa: u64 = amount
         // `tx_write` locks the database for writing BEFORE the first read.
         // A second transfer waits here, then reads the new balance.
         let result = sql.tx_write { mut tx =>
+            if key is .Some(k) {
+                let earlier = tx.query_opt<Transfer>(sql"SELECT t.id, t.from_id, t.to_id, t.paisa, t.sent_at FROM transfer_keys k JOIN transfers t ON t.id = k.transfer_id WHERE k.key = $k")?
+                if earlier is .Some(done) { return try check_repeat(done, from, to, amount) }
+            }
             let sender = tx.query_opt<Account>(sql"SELECT id, name, paisa FROM accounts WHERE id = $from")?
             let receiver = tx.query_opt<Account>(sql"SELECT id, name, paisa FROM accounts WHERE id = $to")?
             match try settle(sender, receiver, from, to, amount) {
@@ -32,6 +36,10 @@ pub layer Store.Sqlite: Store needs { sql.Db } {
                     let _ = tx.exec(sql"UPDATE accounts SET paisa = ${new_sender.paisa} WHERE id = $from")?
                     let _ = tx.exec(sql"UPDATE accounts SET paisa = ${new_receiver.paisa} WHERE id = $to")?
                     let _ = tx.exec(sql"INSERT INTO transfers(from_id, to_id, paisa, sent_at) VALUES($from, $to, $paisa, $sent_at)")?
+                    // In the same transaction: the key and the money are saved together, or not at all.
+                    if key is .Some(k) {
+                        let _ = tx.exec(sql"INSERT INTO transfer_keys(key, transfer_id) VALUES($k, last_insert_rowid())")?
+                    }
                     Result<(), TransferError>.Ok(())
                 }
             }

@@ -1,5 +1,6 @@
-import { type FormEvent, type ReactNode, useState } from "react";
-import { type Account, sendMoney } from "../lib/api";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type Account, ApiError, sendMoney } from "../lib/api";
+import { type Attempt, nextAttempt } from "../lib/attempt";
 import { previewSend } from "../lib/calc";
 import { formatPaisa, parseTaka, toInput } from "../lib/money";
 import { AccountSelect } from "./account-select";
@@ -14,6 +15,9 @@ export function SendForm({ account, accounts, onSent, onDone }: Props) {
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
+  /** The transfer we have no clear answer for yet, if there is one. */
+  const unanswered = useRef<Attempt | null>(null);
+
   const typed = parseTaka(amount);
 
   async function submit(event: FormEvent) {
@@ -23,17 +27,23 @@ export function SendForm({ account, accounts, onSent, onDone }: Props) {
       setResult({ ok: false, text: "Enter an amount such as 250 or 250.50." });
       return;
     }
+    const attempt = nextAttempt(unanswered.current, to, paisa);
+    unanswered.current = attempt;
     setSending(true);
     setResult(null);
     try {
       // The API checks the rules. The form does not repeat them, so they cannot disagree.
-      await sendMoney(account.id, to, paisa);
+      await sendMoney(account.id, to, paisa, attempt.key);
+      unanswered.current = null;
       const name = accounts.find((a) => a.id === to)?.name;
       setResult({ ok: true, text: `Sent ${formatPaisa(paisa)} to ${name}.` });
       setAmount("");
       onSent(to);
     } catch (error) {
-      setResult({ ok: false, text: error instanceof Error ? error.message : "Something went wrong." });
+      const text = error instanceof Error ? error.message : "Something went wrong.";
+      const refused = error instanceof ApiError && error.refused;
+      if (refused) unanswered.current = null;
+      setResult({ ok: false, text: refused ? text : `${text} You can safely press Send again: the money moves only once.` });
     }
     // After an error too: if the answer got lost, the history shows whether the money moved.
     await onDone();

@@ -25,5 +25,6 @@ pub service Store {
     fn transfers_of(id: u64) -> Vec<Transfer> fails { StoreError }
     /// Reads both balances, applies the rules in `settle`, and saves the result with a history record.
     /// All in one step: no other transfer can run in the middle.
-    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str) fails { TransferError, StoreError }
+    /// If `key` was used before, the money has already moved, so nothing happens.
+    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str, key: Option<str>) fails { TransferError, StoreError }
 }

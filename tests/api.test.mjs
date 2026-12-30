@@ -2,6 +2,7 @@
 // Each test gets its own folder, so it has its own database and never touches yours.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { connect } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -41,8 +42,9 @@ async function withServers(ports, body) {
   }
 }
 
-async function call(url, body) {
-  const options = body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+async function call(url, body, key) {
+  const headers = { "content-type": "application/json", ...(key && { "idempotency-key": key }) };
+  const options = body && { method: "POST", headers, body: JSON.stringify(body) };
   const response = await fetch(url, options);
   return { status: response.status, json: await response.json() };
 }
@@ -122,6 +124,50 @@ test("many transfers at once never spend the same money twice", async () => {
       assert.equal(replies.filter((r) => r.json.code === "InsufficientFunds").length, 19);
       const after = (await call(`${urls[1]}/accounts`)).json;
       assert.equal(after.reduce((sum, a) => sum + a.paisa, 0), 175000);
+    }
+  });
+});
+
+test("when the answer gets lost, sending again with the same key moves the money once", async () => {
+  await withServers([8197], async ([url], { folder, servers }) => {
+    const transfer = { from: 1, to: 2, paisa: 300 };
+    const history = async () => (await call(`${url}/accounts/1/transfers`)).json;
+
+    // Send the request, then hang up without reading the answer.
+    const body = JSON.stringify(transfer);
+    const socket = connect(8197, "127.0.0.1");
+    socket.on("error", () => {});
+    socket.write(
+      `POST /transfers HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n` +
+        `Idempotency-Key: rent\r\nContent-Length: ${body.length}\r\n\r\n${body}`,
+    );
+    for (let i = 0; i < 100 && (await history()).length === 0; i++) await new Promise((wait) => setTimeout(wait, 20));
+    socket.destroy();
+
+    const again = await call(`${url}/transfers`, transfer, "rent");
+    assert.deepEqual(again, { status: 201, json: { id: 1, name: "Rahim", paisa: 99700 } });
+    assert.equal((await history()).length, 1);
+
+    const different = await call(`${url}/transfers`, { ...transfer, paisa: 301 }, "rent");
+    assert.equal(different.status, 422);
+    assert.equal(different.json.code, "KeyReused");
+
+    // The key is saved in the database, so it still works after a restart.
+    await servers[0].stop();
+    servers[0] = await startServer(folder, 8197);
+    await call(`${url}/transfers`, transfer, "rent");
+    assert.equal((await call(`${url}/accounts/1`)).json.paisa, 99700);
+  });
+});
+
+test("the same key 20 times at once still moves the money once", async () => {
+  await withServers([8198, 8199], async (urls) => {
+    for (let round = 1; round <= 10; round++) {
+      const replies = await Promise.all(
+        Array.from({ length: 20 }, (_, i) => call(`${urls[i % 2]}/transfers`, { from: 1, to: 2, paisa: 100 }, `round-${round}`)),
+      );
+      assert.ok(replies.every((r) => r.status === 201));
+      assert.equal((await call(`${urls[0]}/accounts/1`)).json.paisa, 100000 - round * 100);
     }
   });
 });

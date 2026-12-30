@@ -24,5 +24,9 @@ pub fn create_tables() needs { sql.Db } fails { sql.Error } {
             paisa INTEGER NOT NULL,
             sent_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS transfer_keys(
+            key TEXT PRIMARY KEY,
+            transfer_id INTEGER NOT NULL REFERENCES transfers(id)
+        );
     """)?
 }
