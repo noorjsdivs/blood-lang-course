@@ -28,21 +28,30 @@ layer Store.Fake: Store {
         })
     }
 
-    fn save_transfer(from: Account, to: Account, paisa: u64, sent_at: str) {
-        std.sync.Shared.with_mutex(data, { mut d =>
+    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str) fails { TransferError, StoreError } {
+        // The lock is held from the read to the save, like the real store.
+        let result = std.sync.Shared.with_mutex(data, { mut d =>
+            let sender = d.accounts.find { a => a.id == from }
+            let receiver = d.accounts.find { a => a.id == to }
+            let (new_sender, new_receiver) = match try settle(sender, receiver, from, to, amount) {
+                .Ok(balances) => balances
+                .Err(refusal) => { return Result<(), TransferError>.Err(refusal) }
+            }
             for a in mut d.accounts {
-                if a.id == from.id { a.paisa = from.paisa }
-                if a.id == to.id { a.paisa = to.paisa }
+                if a.id == from { a.paisa = new_sender.paisa }
+                if a.id == to { a.paisa = new_receiver.paisa }
             }
             let id = d.transfers.len() + 1
-            d.transfers.push(Transfer { id, from_id: from.id, to_id: to.id, paisa, sent_at: sent_at.clone() })
+            d.transfers.push(Transfer { id, from_id: from, to_id: to, paisa: amount, sent_at: sent_at.clone() })
+            Result<(), TransferError>.Ok(())
         })
+        result?
     }
 }
 
 /// Wraps another store and breaks one thing: saving. `..` keeps everything else.
 layer Store.DiskFull: Store needs { Store } {
-    fn save_transfer(from: Account, to: Account, paisa: u64, sent_at: str) fails { StoreError } {
+    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str) fails { TransferError, StoreError } {
         fail StoreError { reason: "disk full" }
     }
     ..

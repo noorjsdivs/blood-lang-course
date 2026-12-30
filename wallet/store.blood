@@ -23,6 +23,7 @@ pub service Store {
     fn find_account(id: u64) -> Option<Account> fails { StoreError }
     /// Every transfer this account sent or received, newest first.
     fn transfers_of(id: u64) -> Vec<Transfer> fails { StoreError }
-    /// Saves both new balances and the history record together, or none of them.
-    fn save_transfer(from: Account, to: Account, paisa: u64, sent_at: str) fails { StoreError }
+    /// Reads both balances, applies the rules in `settle`, and saves the result with a history record.
+    /// All in one step: no other transfer can run in the middle.
+    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str) fails { TransferError, StoreError }
 }

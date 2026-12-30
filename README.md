@@ -66,6 +66,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | [ch05](docs/ch05.md) | Effects and fake services in tests |
 | [ch06](docs/ch06.md) | Property tests |
 | [ch07](docs/ch07.md) | The double-spend bug, found by the model checker (one test fails on purpose) |
+| [ch08](docs/ch08.md) | The fix: the model check passes |
 
 ## Other files
 

@@ -4,13 +4,20 @@ namespace wallet
 /// `needs` lists what it touches outside itself: the store and the clock, nothing else.
 pub fn send(from: u64, to: u64, amount: Amount) needs { Store, std.sys.Clock } fails { TransferError, StoreError } {
     if from == to { fail .SameAccount }
-    let sender = Store.find_account(from)? ?? fail .AccountNotFound { id: from }
-    let receiver = Store.find_account(to)? ?? fail .AccountNotFound { id: to }
+    // One call, not "read, then save": between two calls, another transfer could change the balance.
+    Store.move_money(from, to, amount, now())?
+}
+
+/// The rules of a transfer: both accounts exist, and the sender has enough. Returns the new balances.
+/// A store must call this while nobody else can change these two accounts.
+pub fn settle(found_sender: Option<Account>, found_receiver: Option<Account>, from: u64, to: u64, amount: Amount) -> (Account, Account) fails { TransferError } {
+    let sender = found_sender.clone() ?? fail .AccountNotFound { id: from }
+    let receiver = found_receiver.clone() ?? fail .AccountNotFound { id: to }
     if sender.paisa < amount { fail .InsufficientFunds { balance: sender.paisa, needed: amount } }
 
     sender.paisa -= amount
     receiver.paisa += amount
-    Store.save_transfer(sender, receiver, amount, now())?
+    (sender, receiver)
 }
 
 /// The current UTC time, such as "2026-12-30 10:05:52".

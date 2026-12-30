@@ -5,7 +5,7 @@ namespace wallet
 //
 // This is a small model of `send`, written by hand. It is not the real code.
 
-/// Where one transfer is. These are the steps of `send`: read both balances, then save both.
+/// Where one transfer is. In the old version, reading and saving were two steps.
 @derive(Eq, Hash, Copy, Show, verify.Statechart)
 enum Progress { Start, HasRead { sender: u64, receiver: u64 }, Saved, Refused }
 
@@ -23,24 +23,29 @@ struct Bank {
 @derive(Eq, Hash, Copy, Show)
 enum Next { ToKarima, ToNadia }
 
+/// `one_step: true` is the fixed wallet: read and save cannot be separated.
+/// `one_step: false` is the wallet from chapter 7.
 @derive(Copy)
-struct TwoTransfers {}
+struct TwoTransfers { one_step: bool }
 
 impl verify.Named<Next> for TwoTransfers {
     fn action_name(_m: Self, next: Next) -> str { "$next" }
 }
 
 /// Takes one step of one transfer of 100. Returns the new balances and progress.
-fn step_transfer(p: Progress, sender: u64, receiver: u64) -> Option<(u64, u64, Progress)> {
+fn step_transfer(one_step: bool, p: Progress, sender: u64, receiver: u64) -> Option<(u64, u64, Progress)> {
     match p {
+        .Start if one_step => .Some(save(sender, receiver, sender, receiver))
         .Start => .Some((sender, receiver, .HasRead { sender, receiver }))
-        // Saves what it read earlier, even if the real balance has changed since.
-        .HasRead { sender: saw_sender, receiver: saw_receiver } => {
-            if saw_sender < 100 { return .Some((sender, receiver, .Refused)) }
-            .Some((saw_sender - 100, saw_receiver + 100, .Saved))
-        }
+        .HasRead { sender: saw_sender, receiver: saw_receiver } => .Some(save(sender, receiver, saw_sender, saw_receiver))
         .Saved | .Refused => .None
     }
+}
+
+/// Saves what the transfer saw, even if the real balance has changed since.
+fn save(sender: u64, receiver: u64, saw_sender: u64, saw_receiver: u64) -> (u64, u64, Progress) {
+    if saw_sender < 100 { return (sender, receiver, .Refused) }
+    (saw_sender - 100, saw_receiver + 100, .Saved)
 }
 
 impl verify.Model<Bank, Next> for TwoTransfers {
@@ -53,14 +58,14 @@ impl verify.Model<Bank, Next> for TwoTransfers {
         for next in all { if verify.Model.step(m, b, next) is .Some(_) { out.push(next) } }
     }
 
-    fn step(_m: Self, b: Bank, next: Next) -> Option<Bank> {
+    fn step(m: Self, b: Bank, next: Next) -> Option<Bank> {
         match next {
             .ToKarima => {
-                let .Some((rahim, karima, to_karima)) = step_transfer(b.to_karima, b.rahim, b.karima) else { return .None }
+                let .Some((rahim, karima, to_karima)) = step_transfer(m.one_step, b.to_karima, b.rahim, b.karima) else { return .None }
                 .Some(Bank { rahim, karima, to_karima, ..b })
             }
             .ToNadia => {
-                let .Some((rahim, nadia, to_nadia)) = step_transfer(b.to_nadia, b.rahim, b.nadia) else { return .None }
+                let .Some((rahim, nadia, to_nadia)) = step_transfer(m.one_step, b.to_nadia, b.rahim, b.nadia) else { return .None }
                 .Some(Bank { rahim, nadia, to_nadia, ..b })
             }
         }
@@ -85,5 +90,11 @@ fn prove(model: TwoTransfers) needs { std.test.Asserts } {
 }
 
 test "two transfers at once never spend the same money twice" {
-    prove(TwoTransfers {})
+    prove(TwoTransfers { one_step: true })
+}
+
+// If this ever passes the rule, the checker (or our model) has stopped working.
+test "the checker still finds the double-spend in the old version" {
+    let spec = verify.spec<TwoTransfers, Bank, Next>(TwoTransfers { one_step: false })
+    spec.try_explore(.{ name: "old version" }).verdict.assert_violated()
 }

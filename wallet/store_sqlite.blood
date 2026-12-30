@@ -18,12 +18,25 @@ pub layer Store.Sqlite: Store needs { sql.Db } {
         sql"SELECT id, from_id, to_id, paisa, sent_at FROM transfers WHERE from_id = $id OR to_id = $id ORDER BY id DESC".query_as<Transfer>() catch { e => fail store_error(e) }
     }
 
-    fn save_transfer(from: Account, to: Account, paisa: u64, sent_at: str) fails { StoreError } {
-        sql.tx_write { mut tx =>
-            let _ = tx.exec(sql"UPDATE accounts SET paisa = ${from.paisa} WHERE id = ${from.id}")?
-            let _ = tx.exec(sql"UPDATE accounts SET paisa = ${to.paisa} WHERE id = ${to.id}")?
-            let _ = tx.exec(sql"INSERT INTO transfers(from_id, to_id, paisa, sent_at) VALUES(${from.id}, ${to.id}, $paisa, $sent_at)")?
+    fn move_money(from: u64, to: u64, amount: Amount, sent_at: str) fails { TransferError, StoreError } {
+        // SQL knows plain numbers, not our `Amount` type.
+        let paisa: u64 = amount
+        // `tx_write` locks the database for writing BEFORE the first read.
+        // A second transfer waits here, then reads the new balance.
+        let result = sql.tx_write { mut tx =>
+            let sender = tx.query_opt<Account>(sql"SELECT id, name, paisa FROM accounts WHERE id = $from")?
+            let receiver = tx.query_opt<Account>(sql"SELECT id, name, paisa FROM accounts WHERE id = $to")?
+            match try settle(sender, receiver, from, to, amount) {
+                .Err(refusal) => Result<(), TransferError>.Err(refusal)
+                .Ok((new_sender, new_receiver)) => {
+                    let _ = tx.exec(sql"UPDATE accounts SET paisa = ${new_sender.paisa} WHERE id = $from")?
+                    let _ = tx.exec(sql"UPDATE accounts SET paisa = ${new_receiver.paisa} WHERE id = $to")?
+                    let _ = tx.exec(sql"INSERT INTO transfers(from_id, to_id, paisa, sent_at) VALUES($from, $to, $paisa, $sent_at)")?
+                    Result<(), TransferError>.Ok(())
+                }
+            }
         } catch { e => fail store_error(e) }
+        result?
     }
 }
 
