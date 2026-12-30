@@ -7,37 +7,41 @@ fn two_accounts() -> Vec<Account> {
     ]
 }
 
+fn unchanged(accounts: Vec<Account>) -> bool { accounts[0].paisa == 1000 && accounts[1].paisa == 500 }
+
 test "sending money moves it from one account to the other" {
     let accounts = two_accounts()
-    assert send(mut accounts, 1, 2, 300)
+    send(mut accounts, 1, 2, 300)?
     assert accounts[0].paisa == 700
     assert accounts[1].paisa == 800
 }
 
 test "the whole balance can be sent" {
     let accounts = two_accounts()
-    assert send(mut accounts, 1, 2, 1000)
+    send(mut accounts, 1, 2, 1000)?
     assert accounts[0].paisa == 0
     assert accounts[1].paisa == 1500
 }
 
-test "sending more than the balance changes nothing" {
+test "InsufficientFunds: one paisa more than the balance" {
     let accounts = two_accounts()
-    assert !send(mut accounts, 1, 2, 1001)
-    assert accounts[0].paisa == 1000
-    assert accounts[1].paisa == 500
+    let result = try send(mut accounts, 1, 2, 1001)
+    assert result.err() == .Some(.InsufficientFunds { balance: 1000, needed: 1001 })
+    assert unchanged(accounts)
 }
 
-test "an unknown account changes nothing" {
+test "AccountNotFound: names the missing sender or receiver" {
     let accounts = two_accounts()
-    assert !send(mut accounts, 1, 99, 300)
-    assert !send(mut accounts, 99, 2, 300)
-    assert accounts[0].paisa == 1000
-    assert accounts[1].paisa == 500
+    let no_receiver = try send(mut accounts, 1, 99, 300)
+    assert no_receiver.err() == .Some(.AccountNotFound { id: 99 })
+    let no_sender = try send(mut accounts, 98, 2, 300)
+    assert no_sender.err() == .Some(.AccountNotFound { id: 98 })
+    assert unchanged(accounts)
 }
 
-test "taka always shows two decimal places" {
-    assert taka(0) == "0.00"
-    assert taka(5) == "0.05"
-    assert taka(50005) == "500.05"
+test "SameAccount: money cannot go to its sender" {
+    let accounts = two_accounts()
+    let result = try send(mut accounts, 1, 1, 300)
+    assert result.err() == .Some(.SameAccount)
+    assert unchanged(accounts)
 }

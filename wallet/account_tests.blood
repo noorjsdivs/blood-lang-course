@@ -1,0 +1,7 @@
+namespace wallet
+
+test "taka always shows two decimal places" {
+    assert taka(0) == "0.00"
+    assert taka(5) == "0.05"
+    assert taka(50005) == "500.05"
+}

@@ -1,0 +1,18 @@
+namespace wallet
+
+/// Every reason a transfer can be refused. Each one carries what a person needs to know.
+@derive(Copy, Eq, Show)
+pub enum TransferError {
+    SameAccount,
+    AccountNotFound { id: u64 },
+    InsufficientFunds { balance: u64, needed: u64 },
+}
+
+/// The message to show a person.
+pub fn explain(error: TransferError) -> str {
+    match error {
+        .SameAccount => "you cannot send money to yourself"
+        .AccountNotFound { id } => "account $id does not exist"
+        .InsufficientFunds { balance, needed } => "needs ${taka(needed)} taka, but the balance is ${taka(balance)}"
+    }
+}

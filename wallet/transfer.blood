@@ -1,15 +1,22 @@
 namespace wallet
 
-/// Moves money between two accounts. Returns false, and changes nothing, if it cannot.
-/// `mut` means this function may change the caller's list.
-pub fn send(mut accounts: Vec<Account>, from: u64, to: u64, amount: Amount) -> bool {
-    let .Some(sender) = accounts.find_index { a => a.id == from } else { return false }
-    let .Some(receiver) = accounts.find_index { a => a.id == to } else { return false }
+/// Moves money between two accounts. If it fails, no balance has changed.
+/// `fails` lists what can go wrong, so a caller cannot forget about it.
+pub fn send(mut accounts: Vec<Account>, from: u64, to: u64, amount: Amount) fails { TransferError } {
+    if from == to { fail .SameAccount }
+    // `?` passes the error on to our caller.
+    let sender = position(accounts, from)?
+    let receiver = position(accounts, to)?
 
     // Check before touching any balance, so a refused transfer leaves no trace.
-    if accounts[sender].paisa < amount { return false }
+    let balance = accounts[sender].paisa
+    if balance < amount { fail .InsufficientFunds { balance, needed: amount } }
 
     accounts[sender].paisa -= amount
     accounts[receiver].paisa += amount
-    true
+}
+
+/// Where the account sits in the list.
+fn position(accounts: Vec<Account>, id: u64) -> u64 fails { TransferError } {
+    accounts.find_index { a => a.id == id } ?? fail .AccountNotFound { id }
 }
