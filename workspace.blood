@@ -1,0 +1,4 @@
+Workspace {
+    members: ["wallet"]
+    toolchain: "0.0.28" // pinned: Blood is pre-alpha and changes between releases
+}

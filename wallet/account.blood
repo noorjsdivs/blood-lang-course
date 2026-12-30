@@ -1,0 +1,17 @@
+namespace wallet
+
+/// One person's wallet.
+pub struct Account {
+    pub id: u64,
+    pub name: str,
+    /// Whole paisa, never a float: 0.1 + 0.2 is not exactly 0.3 in floating point.
+    pub paisa: u64,
+}
+
+/// Formats paisa for people: 50005 becomes "500.05".
+pub fn taka(paisa: u64) -> str {
+    let whole = paisa / 100
+    let rest = paisa % 100
+    // Without the extra zero, 5 paisa would print as "0.5".
+    if rest < 10 { "${whole}.0${rest}" } else { "${whole}.${rest}" }
+}

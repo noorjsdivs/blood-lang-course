@@ -1,0 +1,53 @@
+# Blood Wallet
+
+A mini "send money" wallet written in [Blood](https://blood-lang.org), built one chapter at a time for a video tutorial.
+
+> **For learning only.** Everything runs on your own computer with fake money. There is no login, no real
+> payment and no deployment. Blood is early pre-alpha, and its cryptography and TLS are unaudited.
+> Do not use this code with real money.
+
+## What you need
+
+- macOS 15+ on Apple Silicon with Xcode Command Line Tools. Blood also supports Linux, but this project was only tested on macOS.
+- Blood 0.0.28. The version is pinned in `workspace.blood`.
+
+Install Blood:
+
+```bash
+curl -fsSL https://blood-lang.org/install.sh -o install.sh
+```
+
+Read `install.sh`, then run it:
+
+```bash
+sh install.sh --version 0.0.28
+```
+
+Add Blood to your PATH:
+
+```bash
+export PATH="$HOME/.blood/bin:$PATH"
+```
+
+## Run it
+
+```bash
+blood test
+```
+
+```bash
+blood run wallet.main
+```
+
+## Chapters
+
+Each chapter has a git tag. `git checkout ch01` shows the code as it was at the end of chapter 1.
+
+| Tag | Topic |
+|---|---|
+| [ch01](docs/ch01.md) | Setup and first transfer in the terminal |
+
+## Other files
+
+- [FEASIBILITY.md](FEASIBILITY.md): small proofs that Blood can do what this project needs. The code is in `spikes/`.
+- [GOTCHAS.md](GOTCHAS.md): Blood surprises and workarounds.

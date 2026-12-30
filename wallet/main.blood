@@ -1,0 +1,26 @@
+namespace wallet
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let accounts: Vec<Account> = [
+        Account { id: 1, name: "Rahim", paisa: 100000 },
+        Account { id: 2, name: "Karima", paisa: 50000 },
+    ]
+    show("Before", accounts)?
+
+    let sent = send(mut accounts, 1, 2, 25050)
+    std.sys.Stdio.write_out("\nRahim sends Karima ${taka(25050)}: ${outcome(sent)}\n")?
+
+    let too_much = send(mut accounts, 1, 2, 9999900)
+    std.sys.Stdio.write_out("Rahim sends Karima ${taka(9999900)}: ${outcome(too_much)}\n\n")?
+
+    show("After", accounts)?
+}
+
+fn outcome(sent: bool) -> str { if sent { "done" } else { "refused" } }
+
+fn show(title: str, accounts: Vec<Account>) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("$title\n")?
+    for a in accounts {
+        std.sys.Stdio.write_out("  ${a.name}: ${taka(a.paisa)} taka\n")?
+    }
+}

@@ -1,0 +1,43 @@
+namespace wallet
+
+fn two_accounts() -> Vec<Account> {
+    [
+        Account { id: 1, name: "Rahim", paisa: 1000 },
+        Account { id: 2, name: "Karima", paisa: 500 },
+    ]
+}
+
+test "sending money moves it from one account to the other" {
+    let accounts = two_accounts()
+    assert send(mut accounts, 1, 2, 300)
+    assert accounts[0].paisa == 700
+    assert accounts[1].paisa == 800
+}
+
+test "the whole balance can be sent" {
+    let accounts = two_accounts()
+    assert send(mut accounts, 1, 2, 1000)
+    assert accounts[0].paisa == 0
+    assert accounts[1].paisa == 1500
+}
+
+test "sending more than the balance changes nothing" {
+    let accounts = two_accounts()
+    assert !send(mut accounts, 1, 2, 1001)
+    assert accounts[0].paisa == 1000
+    assert accounts[1].paisa == 500
+}
+
+test "an unknown account changes nothing" {
+    let accounts = two_accounts()
+    assert !send(mut accounts, 1, 99, 300)
+    assert !send(mut accounts, 99, 2, 300)
+    assert accounts[0].paisa == 1000
+    assert accounts[1].paisa == 500
+}
+
+test "taka always shows two decimal places" {
+    assert taka(0) == "0.00"
+    assert taka(5) == "0.05"
+    assert taka(50005) == "500.05"
+}
