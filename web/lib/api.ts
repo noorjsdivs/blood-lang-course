@@ -2,6 +2,9 @@
 export type Account = { id: number; name: string; paisa: number };
 export type Transfer = { id: number; from_id: number; to_id: number; paisa: number; sent_at: string };
 
+/** A transfer that an AI assistant asked for. It waits for a person. */
+export type MoneyRequest = { id: number; from_id: number; to_id: number; paisa: number; reason: string; status: string; asked_at: string };
+
 /** An error with a message we can show to a person. */
 export class ApiError extends Error {
   /** True if the API refused the request, so we know that nothing happened. */
@@ -25,6 +28,16 @@ export const sendMoney = (from: number, to: number, paisa: number, key: string) 
     method: "POST",
     headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     body: JSON.stringify({ from, to, paisa }),
+  });
+
+export const getRequests = () => request<MoneyRequest[]>("/requests");
+
+/** Says yes or no, and returns the requests that are still open. Safe to call twice. */
+export const answerRequest = (id: number, approve: boolean) =>
+  request<MoneyRequest[]>(`/requests/${id}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ approve }),
   });
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {

@@ -28,5 +28,14 @@ pub fn create_tables() needs { sql.Db } fails { sql.Error } {
             key TEXT PRIMARY KEY,
             transfer_id INTEGER NOT NULL REFERENCES transfers(id)
         );
+        CREATE TABLE IF NOT EXISTS requests(
+            id INTEGER PRIMARY KEY,
+            from_id INTEGER NOT NULL REFERENCES accounts(id),
+            to_id INTEGER NOT NULL REFERENCES accounts(id),
+            paisa INTEGER NOT NULL,
+            reason TEXT NOT NULL,
+            status TEXT NOT NULL,
+            asked_at TEXT NOT NULL
+        );
     """)?
 }

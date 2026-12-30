@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "blood-wallet": { "command": "./bin/assistant" }
+  }
+}

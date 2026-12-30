@@ -1,0 +1,19 @@
+namespace wallet
+
+/// Everything an AI assistant can do. It can look, and it can ask.
+/// There is no way to approve or to move money here, so code that only `needs { Desk }` cannot do it.
+pub service Desk {
+    fn accounts() -> Vec<Account> fails { StoreError }
+    fn transfers(account: u64) -> Vec<Transfer> fails { StoreError }
+    fn ask_to_send(from: u64, to: u64, paisa: u64, reason: str) -> Request fails { RequestError, StoreError }
+    fn request(id: u64) -> Option<Request> fails { StoreError }
+}
+
+pub layer Desk.Live: Desk needs { Store, Requests, std.sys.Clock } {
+    fn accounts() -> Vec<Account> fails { StoreError } { Store.all_accounts()? }
+    fn transfers(account: u64) -> Vec<Transfer> fails { StoreError } { Store.transfers_of(account)? }
+    fn ask_to_send(from: u64, to: u64, paisa: u64, reason: str) -> Request fails { RequestError, StoreError } {
+        ask(from, to, paisa, reason)?
+    }
+    fn request(id: u64) -> Option<Request> fails { StoreError } { Requests.find(id)? }
+}

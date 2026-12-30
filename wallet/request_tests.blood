@@ -1,0 +1,110 @@
+namespace wallet
+
+/// Requests in a list in memory.
+layer Requests.Fake: Requests {
+    let data: std.sync.Shared<std.sync.Mutex<Vec<Request>>> = std.sync.Shared.new_mutex<Vec<Request>>([])
+
+    fn add(from: u64, to: u64, amount: Amount, reason: str, asked_at: str) -> Request {
+        std.sync.Shared.with_mutex(data, { mut all =>
+            let made = Request { id: all.len() + 1, from_id: from, to_id: to, paisa: amount, reason: reason.clone(), status: "waiting", asked_at: asked_at.clone() }
+            all.push(made.clone())
+            made
+        })
+    }
+    fn find(id: u64) -> Option<Request> { std.sync.Shared.with_mutex(data, { all => all.find { r => r.id == id } }) }
+    fn open() -> Vec<Request> {
+        std.sync.Shared.with_mutex(data, { all => all.filter { r => r.status == "waiting" || r.status == "sending" } })
+    }
+    fn change(id: u64, old: str, new: str) {
+        std.sync.Shared.with_mutex(data, { mut all =>
+            for r in mut all { if r.id == id && r.status == old { r.status = new.clone() } }
+        })
+    }
+}
+
+fn status_of(id: u64) -> str needs { Requests } fails { StoreError } {
+    match Requests.find(id)? { .Some(r) => r.status.clone(), .None => "missing" }
+}
+
+/// The reason why this request was refused, or "ok".
+fn answer_text(id: u64, yes: bool) -> str needs { Store, Requests, std.sys.Clock } fails { StoreError } {
+    try {
+        if yes { approve(id)? } else { decline(id)? }
+        "ok"
+    } catch {
+        StoreError { reason } => fail StoreError { reason }
+        error => explain_request(error)
+    }
+}
+
+fn ask_text(from: u64, to: u64, paisa: u64, why: str) -> str needs { Store, Requests, std.sys.Clock } fails { StoreError } {
+    try {
+        let _ = ask(from, to, paisa, why)?
+        "ok"
+    } catch {
+        StoreError { reason } => fail StoreError { reason }
+        error => explain_request(error)
+    }
+}
+
+test "asking moves no money, approving does, and approving twice does it once" {
+    provide { Fakes } {
+        two_accounts()?
+        let made = ask(1, 2, 300, "lunch")?
+        assert balances()? == [1000, 500]
+        approve(made.id)?
+        approve(made.id)?
+        assert balances()? == [700, 800]
+        assert status_of(made.id)? == "approved"
+        assert answer_text(made.id, false)? == "this request is already approved"
+    }
+}
+
+test "a declined request can never move money" {
+    provide { Fakes } {
+        two_accounts()?
+        let made = ask(1, 2, 300, "lunch")?
+        decline(made.id)?
+        assert answer_text(made.id, true)? == "this request is already declined"
+        assert balances()? == [1000, 500]
+    }
+}
+
+test "if the server stops after the money moved, approving again moves nothing" {
+    provide { Fakes } {
+        two_accounts()?
+        let made = ask(1, 2, 300, "lunch")?
+        // What the database looks like at that moment:
+        Requests.change(made.id, "waiting", "sending")?
+        send(1, 2, 300, .Some("request-1"))?
+        assert Requests.open()?.len() == 1
+        assert answer_text(made.id, false)? == "this request is already sending"
+        approve(made.id)?
+        assert balances()? == [700, 800]
+        assert Requests.open()?.len() == 0
+    }
+}
+
+test "the balance is checked when the person approves, not when the assistant asks" {
+    provide { Fakes } {
+        two_accounts()?
+        let made = ask(1, 2, 300, "lunch")?
+        send(1, 2, 900)?
+        assert answer_text(made.id, true)? == "needs 3.00 taka, but the balance is 1.00"
+        assert status_of(made.id)? == "refused"
+        assert balances()? == [100, 1400]
+    }
+}
+
+test "the assistant cannot ask for nonsense, or too often" {
+    provide { Fakes } {
+        two_accounts()?
+        assert ask_text(1, 2, 0, "x")? == "send between 0.01 and 25000.00 taka"
+        assert ask_text(1, 1, 5, "x")? == "you cannot send money to yourself"
+        assert ask_text(1, 9, 5, "x")? == "account 9 does not exist"
+        assert ask_text(1, 2, 5, "  ")? == "give a reason of 1 to 200 characters"
+        for _ in 0..5 { let _ = ask(1, 2, 5, "x")? }
+        assert ask_text(1, 2, 5, "x")? == "5 requests are already waiting for an answer"
+        assert Requests.open()?.len() == 5
+    }
+}

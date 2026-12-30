@@ -1,0 +1,93 @@
+namespace wallet
+
+// An AI assistant may ask for a transfer. Only a person can say yes.
+
+/// A transfer that somebody asked for. No money has moved yet.
+@derive(Eq, Show, sql.Row, std.Json)
+pub struct Request {
+    pub id: u64,
+    pub from_id: u64,
+    pub to_id: u64,
+    pub paisa: u64,
+    /// Why the assistant asks, in its own words.
+    pub reason: str,
+    /// "waiting", then "sending", then "approved" or "refused". Or "declined", if the person says no.
+    pub status: str,
+    pub asked_at: str,
+}
+
+/// Where requests are kept: `Requests.Sqlite`, or `Requests.Fake` in tests.
+pub service Requests {
+    fn add(from: u64, to: u64, amount: Amount, reason: str, asked_at: str) -> Request fails { StoreError }
+    fn find(id: u64) -> Option<Request> fails { StoreError }
+    /// Every request that still needs an answer, oldest first. This includes "sending":
+    /// if the server stops at that moment, the person can press Approve again.
+    fn open() -> Vec<Request> fails { StoreError }
+    /// Changes the status, but only if it is still `old`. One step, so two answers cannot both win.
+    fn change(id: u64, old: str, new: str) fails { StoreError }
+}
+
+@derive(Eq, Show)
+pub enum RequestError {
+    InvalidAmount,
+    InvalidReason,
+    TooMany,
+    NotFound { id: u64 },
+    AlreadyClosed { status: str },
+    /// The wallet's own rules said no.
+    Refused { why: TransferError },
+}
+
+const MAX_OPEN: u64 = 5
+const MAX_REASON: u64 = 200
+
+/// Saves a request for a person to look at. It never moves money.
+pub fn ask(from: u64, to: u64, paisa: u64, reason: str) -> Request needs { Store, Requests, std.sys.Clock } fails { RequestError, StoreError } {
+    let .Some(amount) = Amount.check(paisa) else { fail .InvalidAmount }
+    if reason.trim().len() == 0 || reason.len() > MAX_REASON { fail .InvalidReason }
+    if from == to { fail .Refused { why: .SameAccount } }
+    for id in [from, to] {
+        if Store.find_account(id)? is .None { fail .Refused { why: .AccountNotFound { id } } }
+    }
+    // An assistant that repeats itself must not fill the screen.
+    if Requests.open()?.len() >= MAX_OPEN { fail .TooMany }
+    Requests.add(from, to, amount, reason.trim(), now())?
+}
+
+/// The person said yes. Approving twice moves the money once.
+pub fn approve(id: u64) needs { Store, Requests, std.sys.Clock } fails { RequestError, StoreError } {
+    // First "sending", then the money. From here on, nobody can decline it any more.
+    Requests.change(id, "waiting", "sending")?
+    let request = Requests.find(id)? ?? fail .NotFound { id }
+    if request.status == "approved" { return }
+    if request.status != "sending" { fail .AlreadyClosed { status: request.status } }
+
+    let .Some(amount) = Amount.check(request.paisa) else { fail .InvalidAmount }
+    // The key from chapter 12: however often we try, this request moves money once.
+    match try_send(request.from_id, request.to_id, amount, .Some("request-$id"))? {
+        .Ok(_) => Requests.change(id, "sending", "approved")?
+        .Err(error) => {
+            Requests.change(id, "sending", "refused")?
+            fail .Refused { why: error }
+        }
+    }
+}
+
+/// The person said no.
+pub fn decline(id: u64) needs { Requests } fails { RequestError, StoreError } {
+    Requests.change(id, "waiting", "declined")?
+    let request = Requests.find(id)? ?? fail .NotFound { id }
+    if request.status != "declined" { fail .AlreadyClosed { status: request.status } }
+}
+
+/// The message to show to a person, or to the assistant.
+pub fn explain_request(error: RequestError) -> str {
+    match error {
+        .InvalidAmount => "send between 0.01 and ${taka(MAX_TRANSFER)} taka"
+        .InvalidReason => "give a reason of 1 to $MAX_REASON characters"
+        .TooMany => "$MAX_OPEN requests are already waiting for an answer"
+        .NotFound { id } => "request $id does not exist"
+        .AlreadyClosed { status } => "this request is already $status"
+        .Refused { why } => explain(why)
+    }
+}

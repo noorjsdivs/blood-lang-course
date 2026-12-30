@@ -128,3 +128,15 @@ Two reasons: compression waits for more data, and the reply only starts when the
 It asks for `http.WorkerLane` and `http.PipeLane`, even for a plain API.
 
 **Workaround:** provide `http.WorkerLane.None` and `http.PipeLane.None`. See `wallet/server.blood`.
+
+## Raw strings do not fill in `$name`
+
+`r#"{"a":$x}"#` keeps the text `$x`. The compiler does not warn, and we only saw it as "invalid JSON" at run time.
+
+**Workaround:** write the whole text out, as in `wallet/assistant.blood`.
+
+## A `catch` arm for all errors cannot print them
+
+When several error types can arrive, `e => print(e)` is refused.
+
+**Workaround:** one arm for each type, and `_ => ?` to pass the others on.

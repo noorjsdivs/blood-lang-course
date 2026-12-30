@@ -1,7 +1,7 @@
 namespace wallet
 
 // No database and no real time: a list in memory, and a clock that moves only when we say so.
-layer Fakes = { std.sys.Clock.Test, Store.Fake }
+layer Fakes = { std.sys.Clock.Test, Store.Fake, Requests.Fake }
 
 /// Account 1 has 1000 paisa, account 2 has 500.
 fn two_accounts() needs { Store } fails { StoreError } {

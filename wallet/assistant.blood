@@ -1,0 +1,116 @@
+namespace wallet.assistant
+
+// Lets an AI assistant use the wallet, through the Model Context Protocol (MCP).
+// The assistant starts this program, writes JSON to its input, and reads JSON from its output.
+
+// What each tool expects, as JSON Schema. r#"..."# is raw text, so the quotes need no backslash.
+const NOTHING: str = r#"{"type":"object","properties":{}}"#
+const ACCOUNT: str = r#"{"type":"object","properties":{"account":{"type":"integer"}},"required":["account"]}"#
+const REQUEST: str = r#"{"type":"object","properties":{"request":{"type":"integer"}},"required":["request"]}"#
+const TRANSFER: str = r#"{"type":"object","properties":{"from":{"type":"integer"},"to":{"type":"integer"},"paisa":{"type":"integer","minimum":1},"reason":{"type":"string"}},"required":["from","to","paisa","reason"]}"#
+
+pub fn main() -> u8 needs { std.sys.Stdio } fails { sql.Error } {
+    try {
+        provide { std.sys.Host, sql.sqlite.Open(wallet.DATABASE, .{}), wallet.Store.Sqlite, wallet.Requests.Sqlite, wallet.Desk.Live } {
+            wallet.open_wallet()?
+            serve()?
+        }
+        0
+    } catch {
+        mcp.Error { message, .. } => stopped(message)
+        mcp.stdio.Error { message, .. } => stopped(message)
+        _ => ? // a problem with the database file: Blood prints it to the error output
+    }
+}
+
+/// Normal output is for JSON only, so problems go to the error output.
+fn stopped(why: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("assistant: $why")
+    1
+}
+
+/// Answers the assistant until it hangs up. It needs a `Desk`, and no `Store`: it cannot move money.
+fn serve() needs { wallet.Desk, std.sys.Stdio } fails { mcp.Error, mcp.stdio.Error } {
+    let session = mcp.Session.new(mcp.Session.Config.new("blood-wallet", "0.1.0"), tools()?)?
+    let runner = mcp.stdio.Runner.new()
+    while runner.next(mut session)? is .Some(event) {
+        match move event {
+            .CallTool(call) => {
+                let reply = match try run_tool(call) {
+                    .Ok(text) => mcp.Tool.Result.text(text)
+                    .Err(problem) => mcp.Tool.Result.error(problem.message)
+                }
+                let _ = session.reply_tool(call.id, move reply)
+            }
+            _ => ()
+        }
+    }
+}
+
+/// What the assistant reads about each tool.
+fn tools() -> mcp.Catalog fails { mcp.Error } {
+    mcp.Catalog.new(tools: [
+        look("list_accounts", "Every account with its id, name and balance in paisa. 100 paisa is 1 taka.", NOTHING)?
+        look("list_transfers", "The transfers of one account, newest first.", ACCOUNT)?
+        look("check_request", "Did the person approve or decline a request?", REQUEST)?
+        mcp.Tool.new(
+            "ask_to_send"
+            "Ask the person to approve a transfer. This moves no money. The person answers on http://127.0.0.1:3000."
+            mcp.Schema.parse(TRANSFER)?
+        )
+    ])?
+}
+
+/// A tool that only looks. It says so, and an assistant may then use it without asking first.
+fn look(name: str, about: str, input: str) -> mcp.Tool fails { mcp.Error } {
+    mcp.Tool.new(name.clone(), about.clone(), mcp.Schema.parse(input)?).with_annotations(mcp.Tool.Annotations { read_only_hint: .Some(true) })
+}
+
+@derive(Copy, std.Json)
+struct OneAccount { account: u64 }
+
+@derive(std.Json)
+struct Ask { from: u64, to: u64, paisa: u64, reason: str }
+
+@derive(Copy, std.Json)
+struct OneRequest { request: u64 }
+
+/// The text the assistant gets when a tool does not work.
+struct Problem { message: str }
+
+const BROKEN: str = "the wallet could not read or save its data"
+
+fn ask(input: Ask) -> str needs { wallet.Desk } fails { Problem } {
+    try {
+        let made = wallet.Desk.ask_to_send(input.from, input.to, input.paisa, input.reason)?
+        "Request ${made.id} is waiting for the person. No money has moved yet."
+    } catch {
+        wallet.StoreError => fail Problem { message: BROKEN }
+        refusal => fail Problem { message: wallet.explain_request(refusal) }
+    }
+}
+
+fn run_tool(call: mcp.Tool.Call) -> str needs { wallet.Desk } fails { Problem } {
+    try {
+        match call.name {
+            "list_accounts" => std.json.encode(wallet.Desk.accounts()?)
+            "list_transfers" => std.json.encode(wallet.Desk.transfers(call.decode<OneAccount>()?.account)?)
+            "ask_to_send" => {
+                let input = call.decode<Ask>()?
+                ask(input)?
+            }
+            "check_request" => {
+                let id = call.decode<OneRequest>()?.request
+                match wallet.Desk.request(id)? {
+                    .Some(found) => "Request $id is ${found.status}."
+                    .None => fail Problem { message: wallet.explain_request(.NotFound { id }) }
+                }
+            }
+            _ => fail Problem { message: "there is no such tool" }
+        }
+    } catch {
+        std.json.Bad => fail Problem { message: "the input is not valid" }
+        wallet.StoreError => fail Problem { message: BROKEN }
+        Problem { message } => fail Problem { message }
+    }
+}

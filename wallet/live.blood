@@ -3,7 +3,7 @@ namespace wallet
 // Live updates: the server tells every open page when money has moved.
 // The browser keeps one request to /events open, and the server writes to it. This is called Server-Sent Events.
 
-/// How often the server looks for new transfers.
+/// How often the server looks for news.
 pub const CHECK_EVERY_MS: u64 = 250
 
 const EVENTS: u32 = 9000
@@ -26,23 +26,32 @@ pub layer Exchange.Live: http.Exchange needs { http.App, http.SseHub } {
     }
 }
 
-/// Looks in the store for transfers after `newest`, and tells every open page about them.
+/// Looks in the store for transfers after `newest`, and for requests, and tells every open page about them.
 /// It asks the store and not `send`, so it also sees transfers made by other programs.
-pub layer Ticker.NewTransfers(newest: u64): http.Ticker needs { Store, http.SseHub } {
+pub layer Ticker.News(newest: u64): http.Ticker needs { Store, Requests, http.SseHub } {
     let seen: std.sync.Shared<std.sync.Mutex<u64>> = shared(newest)
+    let told: std.sync.Shared<std.sync.Mutex<str>> = shared_text("[]")
 
     fn on_tick(_now_ms: u64) -> http.TickAction {
         let last = std.sync.Shared.with_mutex(seen, { id => id })
         // A storage problem here is not the end: the next tick tries again.
-        let found = Store.transfers_after(last) catch { _ => [] }
+        let found = Store.transfers_after(last) catch { StoreError { .. } => [] }
         for t in found {
             let _ = http.SseHub.publish(TOPIC, http.SseFrame { event: "transfer", id: "${t.id}", data: std.json.encode(t) })
             std.sync.Shared.with_mutex(seen, { mut id => id = t.id })
+        }
+        // The whole list of open requests, each time it is different from what we told last.
+        let before = std.sync.Shared.with_mutex(told, { text => text.clone() })
+        let list = match try Requests.open() { .Ok(open) => std.json.encode(open), .Err(StoreError { .. }) => before.clone() }
+        if list != before {
+            let _ = http.SseHub.publish(TOPIC, http.SseFrame { event: "requests", data: list.clone() })
+            std.sync.Shared.with_mutex(told, { mut text => text = list.clone() })
         }
         .Continue
     }
 }
 
+fn shared_text(text: str) -> std.sync.Shared<std.sync.Mutex<str>> { std.sync.Shared.new_mutex<str>(text.clone()) }
 fn shared(id: u64) -> std.sync.Shared<std.sync.Mutex<u64>> { std.sync.Shared.new_mutex<u64>(id) }
 
 /// The id of the last transfer, or 0 if there is none.

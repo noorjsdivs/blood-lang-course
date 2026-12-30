@@ -1,0 +1,20 @@
+namespace wallet
+
+pub layer Requests.Sqlite: Requests needs { sql.Db } {
+    fn add(from: u64, to: u64, amount: Amount, reason: str, asked_at: str) -> Request fails { StoreError } {
+        let paisa: u64 = amount
+        sql"INSERT INTO requests(from_id, to_id, paisa, reason, status, asked_at) VALUES($from, $to, $paisa, $reason, 'waiting', $asked_at) RETURNING id, from_id, to_id, paisa, reason, status, asked_at".returning_one<Request>() catch { e => fail store_error(e) }
+    }
+
+    fn find(id: u64) -> Option<Request> fails { StoreError } {
+        sql"SELECT id, from_id, to_id, paisa, reason, status, asked_at FROM requests WHERE id = $id".query_opt<Request>() catch { e => fail store_error(e) }
+    }
+
+    fn open() -> Vec<Request> fails { StoreError } {
+        sql"SELECT id, from_id, to_id, paisa, reason, status, asked_at FROM requests WHERE status IN ('waiting', 'sending') ORDER BY id".query_as<Request>() catch { e => fail store_error(e) }
+    }
+
+    fn change(id: u64, old: str, new: str) fails { StoreError } {
+        let _ = sql"UPDATE requests SET status = $new WHERE id = $id AND status = $old".exec() catch { e => fail store_error(e) }
+    }
+}

@@ -75,7 +75,7 @@ Amounts are in paisa: 25050 is 250.50 taka.
 | Command | What it tests |
 |---|---|
 | `blood test` | The wallet: unit tests, property tests and the model check |
-| `node --test tests/*.test.mjs` | The running API: many transfers at once, lost answers and live updates. Build it first, see below |
+| `node --test tests/*.test.mjs` | The running API: many transfers at once, lost answers, live updates and the AI assistant. Build it first, see below |
 | `pnpm --dir web test` | The sums and amounts in the dashboard |
 
 ```bash
@@ -84,6 +84,10 @@ blood build wallet.seed.main -o bin/seed
 
 ```bash
 blood build wallet.server.main -o bin/server
+```
+
+```bash
+blood build wallet.assistant.main -o bin/assistant
 ```
 
 The model check proves that a small model of two transfers never spends money twice. It does not prove the whole app.
@@ -108,6 +112,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | [ch11](docs/ch11.md) | 3D coins, animation and themes |
 | [ch12](docs/ch12.md) | Safe retries: press Send twice, pay once |
 | [ch13](docs/ch13.md) | Live updates in every open window, and five coins |
+| [ch14](docs/ch14.md) | An AI assistant that can ask, but cannot send |
 
 ## Other files
 

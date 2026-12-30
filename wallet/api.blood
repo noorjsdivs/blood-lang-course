@@ -8,6 +8,10 @@ pub struct NewAccount { name: str, paisa: u64 }
 @derive(Copy, std.Json)
 pub struct NewTransfer { from: u64, to: u64, paisa: u64 }
 
+/// The body of `POST /requests/{id}`: did the person say yes?
+@derive(Copy, std.Json)
+pub struct Answer { approve: bool }
+
 /// Longer keys are refused, so nobody can fill the database with one.
 const MAX_KEY: u64 = 100
 
@@ -31,10 +35,18 @@ pub service Api {
     @http.post(path: "/transfers", status: 201)
     @http.headers(key: "Idempotency-Key")
     fn send_money(input: NewTransfer, key: Option<str>) -> Account fails { http.Answered }
+
+    /// The transfers that an assistant asked for, and nobody has answered yet.
+    @http.get(path: "/requests")
+    fn requests() -> Vec<Request> fails { http.Answered }
+
+    /// The person's answer. Answers with what is still open. Safe to send twice.
+    @http.post(path: "/requests/{id}")
+    fn answer_request(id: u64, input: Answer) -> Vec<Request> fails { http.Answered }
 }
 
 /// The API on top of the wallet. It adds no rules of its own, only status codes.
-pub layer Api.Live: Api needs { Store, std.sys.Clock } {
+pub layer Api.Live: Api needs { Store, Requests, std.sys.Clock } {
     fn accounts() -> Vec<Account> fails { http.Answered } {
         Store.all_accounts() catch { e => fail broken(e) }
     }
@@ -68,6 +80,31 @@ pub layer Api.Live: Api needs { Store, std.sys.Clock } {
         // The money has moved now. If reading the new balance fails, we must not say that it did not.
         let sender = Store.find_account(input.from) catch { e => fail unsure(e) }
         sender ?? fail refused(.AccountNotFound { id: input.from })
+    }
+
+    fn requests() -> Vec<Request> fails { http.Answered } {
+        Requests.open() catch { e => fail broken(e) }
+    }
+
+    fn answer_request(id: u64, input: Answer) -> Vec<Request> fails { http.Answered } {
+        try {
+            if input.approve { approve(id)? } else { decline(id)? }
+            Requests.open()?
+        } catch {
+            StoreError { reason } => fail unsure(StoreError { reason })
+            error => fail request_refused(error)
+        }
+    }
+}
+
+fn request_refused(error: RequestError) -> http.Answered {
+    match error {
+        .NotFound { .. } => answer(404, "RequestNotFound", explain_request(error))
+        .AlreadyClosed { .. } => answer(409, "AlreadyClosed", explain_request(error))
+        .TooMany => answer(409, "TooManyRequests", explain_request(error))
+        .InvalidAmount => answer(422, "InvalidAmount", explain_request(error))
+        .InvalidReason => answer(422, "InvalidReason", explain_request(error))
+        .Refused { why } => refused(why)
     }
 }
 
