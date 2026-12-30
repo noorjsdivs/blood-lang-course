@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Transfer } from "./api.ts";
-import { previewSend, totalsFor } from "./calc.ts";
+import { balanceHistory, previewSend, totalsFor } from "./calc.ts";
 import { formatPaisa, parseTaka, toInput } from "./money.ts";
 import { startRules } from "./rules.ts";
 
@@ -16,6 +16,14 @@ test("totals add up what was sent and received", () => {
   assert.deepEqual(totalsFor(1, history), { sent: 25150, received: 5 });
   assert.deepEqual(totalsFor(3, history), { sent: 0, received: 100 });
   assert.deepEqual(totalsFor(1, []), { sent: 0, received: 0 });
+});
+
+test("the balance history starts before the first transfer and ends at today's balance", () => {
+  const newestFirst = [transfer(3, 1, 500), transfer(1, 2, 25000)];
+  const maya = { id: 1, name: "Maya", paisa: 75500 };
+  assert.deepEqual(balanceHistory(maya, newestFirst).map((p) => p.paisa), [100000, 75000, 75500]);
+  assert.deepEqual(balanceHistory(maya, newestFirst, 1).map((p) => p.paisa), [75000, 75500]);
+  assert.deepEqual(balanceHistory(maya, []), [{ paisa: 75500, sentAt: null }]);
 });
 
 test("the preview shows what is left, down to exactly zero", () => {

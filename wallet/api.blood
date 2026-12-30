@@ -30,6 +30,10 @@ pub service Api {
     @http.get(path: "/accounts/{id}/transfers")
     fn transfers(id: u64) -> Vec<Transfer> fails { http.Answered }
 
+    /// Every transfer in the whole wallet, newest first.
+    @http.get(path: "/transfers")
+    fn all_transfers() -> Vec<Transfer> fails { http.Answered }
+
     /// Answers with the sender's account, so a screen can show the new balance at once.
     /// Send the same `Idempotency-Key` again if the answer got lost: the money moves only once.
     @http.post(path: "/transfers", status: 201)
@@ -39,6 +43,10 @@ pub service Api {
     /// The transfers that an assistant asked for, and nobody has answered yet.
     @http.get(path: "/requests")
     fn requests() -> Vec<Request> fails { http.Answered }
+
+    /// Every request there ever was, newest first, with what happened to it.
+    @http.get(path: "/requests/all")
+    fn all_requests() -> Vec<Request> fails { http.Answered }
 
     /// The person's answer. Answers with what is still open. Safe to send twice.
     @http.post(path: "/requests/{id}")
@@ -68,6 +76,12 @@ pub layer Api.Live: Api needs { Store, Requests, std.sys.Clock } {
         Store.transfers_of(id) catch { e => fail broken(e) }
     }
 
+    fn all_transfers() -> Vec<Transfer> fails { http.Answered } {
+        let found = Store.transfers_after(0) catch { e => fail broken(e) }
+        found.reverse()
+        found
+    }
+
     fn send_money(input: NewTransfer, key: Option<str>) -> Account fails { http.Answered } {
         if key is .Some(k) {
             if k.len() == 0 || k.len() > MAX_KEY { fail answer(422, "InvalidKey", "the key must have 1 to $MAX_KEY characters") }
@@ -84,6 +98,10 @@ pub layer Api.Live: Api needs { Store, Requests, std.sys.Clock } {
 
     fn requests() -> Vec<Request> fails { http.Answered } {
         Requests.open() catch { e => fail broken(e) }
+    }
+
+    fn all_requests() -> Vec<Request> fails { http.Answered } {
+        Requests.all() catch { e => fail broken(e) }
     }
 
     fn answer_request(id: u64, input: Answer) -> Vec<Request> fails { http.Answered } {

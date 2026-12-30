@@ -21,6 +21,16 @@ test("create an account, send money, read the balance and the history", async ()
   });
 });
 
+test("the list of all transfers has every account in it, newest first", async () => {
+  await withServers([8207], async ([url]) => {
+    assert.deepEqual((await call(`${url}/transfers`)).json, []);
+    await call(`${url}/transfers`, { from: 1, to: 2, paisa: 300 });
+    await call(`${url}/transfers`, { from: 3, to: 4, paisa: 50 });
+    const all = (await call(`${url}/transfers`)).json;
+    assert.deepEqual(all.map((t) => [t.from_id, t.to_id, t.paisa]), [[3, 4, 50], [1, 2, 300]]);
+  });
+});
+
 test("every error has its own status and code, and no money moves", async () => {
   await withServers([8192], async ([url]) => {
     const refusals = [

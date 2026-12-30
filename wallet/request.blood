@@ -23,6 +23,8 @@ pub service Requests {
     /// Every request that still needs an answer, oldest first. This includes "sending":
     /// if the server stops at that moment, the person can press Approve again.
     fn open() -> Vec<Request> fails { StoreError }
+    /// Every request there ever was, newest first.
+    fn all() -> Vec<Request> fails { StoreError }
     /// Changes the status, but only if it is still `old`. One step, so two answers cannot both win.
     fn change(id: u64, old: str, new: str) fails { StoreError }
 }

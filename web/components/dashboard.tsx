@@ -3,22 +3,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Account, getAccounts, getRequests, getTransfers, type MoneyRequest, type Transfer } from "../lib/api";
 import { useLiveNews } from "../lib/live";
+import { BalanceChart } from "./balance-chart";
+import { CodeTour } from "./code-tour";
 import { CoinStage } from "./coins/coin-stage";
 import type { Flight } from "./coins/scene";
+import { PageState } from "./page-state";
 import { RequestList } from "./request-list";
 import { SendForm } from "./send-form";
+import { TransferJourney } from "./transfer-journey";
 import { TransferList } from "./transfer-list";
 import { WalletSummary } from "./wallet-summary";
 
 /** One account together with its own transfers, so the page never mixes two accounts. */
 type View = { account: Account; accounts: Account[]; transfers: Transfer[] };
 
-export function Dashboard() {
+export function Dashboard({ startWith }: { startWith: number | null }) {
   const [view, setView] = useState<View | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [flight, setFlight] = useState<Flight | null>(null);
+  const [latest, setLatest] = useState<Transfer | null>(null);
   const [open, setOpen] = useState<MoneyRequest[]>([]);
-  const wanted = useRef<number | null>(null);
+  const wanted = useRef<number | null>(startWith);
   const requests = useRef(0);
 
   /** Loads the account the person wants to see. Without an id: the same one again. */
@@ -44,6 +49,7 @@ export function Dashboard() {
   useEffect(() => void load(), [load]);
   useLiveNews(
     useCallback((t) => {
+      setLatest(t);
       setFlight({ key: t.id, from: t.from_id, to: t.to_id });
       void load();
     }, [load]),
@@ -51,21 +57,12 @@ export function Dashboard() {
     useCallback(() => void load(), [load]),
   );
 
-  if (!view) {
-    if (!problem) return <p className="mt-10 text-soft">Loading the wallet…</p>;
-    return (
-      <div role="alert" className="mt-8 rounded-2xl border border-alert bg-panel p-6">
-        <p className="mb-4 text-lg">{problem}</p>
-        <button type="button" onClick={() => void load()} className="min-h-12 cursor-pointer rounded-xl bg-action px-6 font-semibold text-on-action">
-          Try again
-        </button>
-      </div>
-    );
-  }
+  if (!view) return <PageState problem={problem} onRetry={() => void load()} />;
 
   const { account, accounts, transfers } = view;
   return (
     <main>
+      <h1 className="sr-only">Wallet</h1>
       <RequestList requests={open} accounts={accounts} onAnswered={setOpen} />
       {/* Phone: one column. Wide screens: the wallet and the form on the left, the coins on the right. */}
       <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[auto_1fr]">
@@ -80,11 +77,14 @@ export function Dashboard() {
           accounts={accounts}
           onDone={() => load()}
         />
-        <div className="min-w-0 lg:col-span-2">
-          {problem && <p role="alert" className="mb-4 text-alert">{problem}</p>}
-          <TransferList account={account} accounts={accounts} transfers={transfers} />
-        </div>
       </div>
+      {problem && <p role="alert" className="mt-7 text-alert">{problem}</p>}
+      <div className="reveal mt-12 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-2">
+        <BalanceChart key={account.id} account={account} transfers={transfers} />
+        <TransferList key={`list-${account.id}`} account={account} accounts={accounts} transfers={transfers} />
+      </div>
+      <TransferJourney latest={latest} accounts={accounts} />
+      <CodeTour />
     </main>
   );
 }

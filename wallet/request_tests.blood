@@ -15,6 +15,13 @@ layer Requests.Fake: Requests {
     fn open() -> Vec<Request> {
         std.sync.Shared.with_mutex(data, { all => all.filter { r => r.status == "waiting" || r.status == "sending" } })
     }
+    fn all() -> Vec<Request> {
+        std.sync.Shared.with_mutex(data, { all =>
+            let copy = all.clone()
+            copy.reverse()
+            copy
+        })
+    }
     fn change(id: u64, old: str, new: str) {
         std.sync.Shared.with_mutex(data, { mut all =>
             for r in mut all { if r.id == id && r.status == old { r.status = new.clone() } }
@@ -106,5 +113,32 @@ test "the assistant cannot ask for nonsense, or too often" {
         for _ in 0..5 { let _ = ask(1, 2, 5, "x")? }
         assert ask_text(1, 2, 5, "x")? == "5 requests are already waiting for an answer"
         assert Requests.open()?.len() == 5
+    }
+}
+
+/// What every place for requests must do. The fake is only useful if it behaves like the real one.
+fn check_requests() needs { Requests, std.test.Asserts } fails { StoreError } {
+    let first = Requests.add(1, 2, 300, "lunch", "now")?
+    let _ = Requests.add(2, 1, 50, "bus", "later")?
+    assert first == Request { id: 1, from_id: 1, to_id: 2, paisa: 300, reason: "lunch", status: "waiting", asked_at: "now" }
+    Requests.change(1, "waiting", "declined")?
+    // Too late: it is not "waiting" any more.
+    Requests.change(1, "waiting", "sending")?
+    assert status_of(1)? == "declined"
+    assert Requests.open()?.map { r => r.id } == [2]
+    assert Requests.all()?.map { r => r.id } == [2, 1]
+    assert Requests.find(9)?.is_none()
+}
+
+test "the fake requests follow the rules" {
+    provide { Requests.Fake } { check_requests()? }
+}
+
+test "the SQLite requests follow the same rules" {
+    provide { RealSql, Requests.Sqlite } {
+        create_tables()?
+        let _ = Store.create_account("Maya", 1000)?
+        let _ = Store.create_account("Leo", 500)?
+        check_requests()?
     }
 }

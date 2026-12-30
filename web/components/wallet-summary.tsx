@@ -1,8 +1,7 @@
 import type { Account, Transfer } from "../lib/api";
 import { totalsFor } from "../lib/calc";
-import { formatPaisa } from "../lib/money";
-import { useCountUp } from "../lib/motion";
 import { AccountSelect } from "./account-select";
+import { Money } from "./money";
 
 type Props = { account: Account; accounts: Account[]; transfers: Transfer[]; onSwitch: (id: number) => void };
 
@@ -36,16 +35,5 @@ export function WalletSummary({ account, accounts, transfers, onSwitch }: Props)
         </div>
       </dl>
     </section>
-  );
-}
-
-/** Counts up or down when the amount changes. Screen readers only hear the final amount. */
-function Money({ paisa }: { paisa: number }) {
-  const shown = useCountUp(paisa);
-  return (
-    <>
-      <span aria-hidden className="tabular-nums">{formatPaisa(shown)}</span>
-      <span className="sr-only">{formatPaisa(paisa)}</span>
-    </>
   );
 }

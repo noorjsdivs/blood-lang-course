@@ -114,6 +114,7 @@ Each chapter has a git tag. `git checkout ch01` shows the code as it was at the 
 | [ch13](docs/ch13.md) | Live updates in every open window, and five coins |
 | [ch14](docs/ch14.md) | An AI assistant that can ask, but cannot send |
 | [ch15](docs/ch15.md) | The same rules in the browser, with WebAssembly |
+| [ch16](docs/ch16.md) | More pages, and a homepage that explains itself |
 
 ## Other files
 

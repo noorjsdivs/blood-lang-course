@@ -1,9 +1,14 @@
+import { useState } from "react";
 import type { Account, Transfer } from "../lib/api";
 import { formatPaisa } from "../lib/money";
+import { localTime } from "../lib/time";
+
+const SHORT = 5;
 
 type Props = { account: Account; accounts: Account[]; transfers: Transfer[] };
 
 export function TransferList({ account, accounts, transfers }: Props) {
+  const [all, setAll] = useState(false);
   const nameOf = (id: number) => accounts.find((a) => a.id === id)?.name ?? `account ${id}`;
   return (
     <section aria-labelledby="history">
@@ -14,7 +19,7 @@ export function TransferList({ account, accounts, transfers }: Props) {
         <p className="text-soft">No transfers yet. Send some money and it will show up here.</p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
-          {transfers.map((t) => {
+          {(all ? transfers : transfers.slice(0, SHORT)).map((t) => {
             const sent = t.from_id === account.id;
             return (
               <li key={t.id} className="flex animate-[arrive_900ms_ease-out] items-baseline justify-between gap-4 px-2 py-4">
@@ -31,11 +36,16 @@ export function TransferList({ account, accounts, transfers }: Props) {
           })}
         </ul>
       )}
+      {transfers.length > SHORT && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+          className="mt-3 min-h-11 cursor-pointer rounded-full bg-raised px-5 font-medium transition-colors hover:bg-line"
+        >
+          {all ? "Show fewer" : `Show all ${transfers.length}`}
+        </button>
+      )}
     </section>
   );
-}
-
-/** The API sends UTC, such as "2026-12-30 10:05:52". Show it in the person's own time zone. */
-function localTime(utc: string): string {
-  return new Date(`${utc.replace(" ", "T")}Z`).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 }

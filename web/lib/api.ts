@@ -17,7 +17,15 @@ export class ApiError extends Error {
 }
 
 export const getAccounts = () => request<Account[]>("/accounts");
+export const getAllTransfers = () => request<Transfer[]>("/transfers");
 export const getTransfers = (id: number) => request<Transfer[]>(`/accounts/${id}/transfers`);
+
+export const createAccount = (name: string, paisa: number) =>
+  request<Account>("/accounts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, paisa }),
+  });
 
 /**
  * Returns the sender's account with its new balance.
@@ -31,6 +39,9 @@ export const sendMoney = (from: number, to: number, paisa: number, key: string) 
   });
 
 export const getRequests = () => request<MoneyRequest[]>("/requests");
+
+/** Also the ones that are already answered, newest first. */
+export const getAllRequests = () => request<MoneyRequest[]>("/requests/all");
 
 /** Says yes or no, and returns the requests that are still open. Safe to call twice. */
 export const answerRequest = (id: number, approve: boolean) =>

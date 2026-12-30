@@ -77,6 +77,10 @@ test("no means no, and bad input gets a clear answer", async () => {
       assert.equal(await balance(url, 1), 100000);
       assert.equal((await answer(url, 99, true)).status, 404);
 
+      // It is closed, but not forgotten.
+      assert.deepEqual((await call(`${url}/requests`)).json, []);
+      assert.deepEqual((await call(`${url}/requests/all`)).json.map((r) => r.status), ["declined"]);
+
       const bad = [
         ["ask_to_send", { from: 1, to: 99, paisa: 1, reason: "x" }, "account 99 does not exist"],
         ["ask_to_send", { from: 1, to: 2, paisa: 1.5, reason: "x" }, "the input is not valid"],

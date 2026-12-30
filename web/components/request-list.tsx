@@ -29,7 +29,7 @@ export function RequestList({ requests, accounts, onAnswered }: Props) {
     // Always on the page, so screen readers announce a new request.
     <section aria-label="Requests from the assistant" aria-live="polite" className="mt-5 grid gap-3 empty:hidden">
       {requests.map((r) => (
-        <article key={r.id} className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl border border-field bg-panel p-5">
+        <article key={r.id} className="flex animate-[arrive_900ms_ease-out] flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl border border-field bg-panel p-5">
           <div className="min-w-0 grow basis-72">
             <h2 className="text-xl font-bold">
               Your assistant wants to send {formatPaisa(r.paisa)} from {nameOf(r.from_id)} to {nameOf(r.to_id)}
