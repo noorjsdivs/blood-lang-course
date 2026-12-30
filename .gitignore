@@ -7,3 +7,4 @@ node_modules/
 .next/
 spikes/bin/
 .DS_Store
+/bin/

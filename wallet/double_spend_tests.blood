@@ -1,0 +1,89 @@
+namespace wallet
+
+// Rahim has 100 paisa. At the same moment he sends 100 to Karima and 100 to Nadia.
+// Blood tries every order in which the steps of the two transfers can happen.
+//
+// This is a small model of `send`, written by hand. It is not the real code.
+
+/// Where one transfer is. These are the steps of `send`: read both balances, then save both.
+@derive(Eq, Hash, Copy, Show, verify.Statechart)
+enum Progress { Start, HasRead { sender: u64, receiver: u64 }, Saved, Refused }
+
+@derive(Eq, Hash, verify.Statechart)
+struct Bank {
+    rahim: u64,
+    karima: u64,
+    nadia: u64,
+    @verify.Statechart(phase: true)
+    to_karima: Progress,
+    to_nadia: Progress,
+}
+
+/// Which transfer moves next.
+@derive(Eq, Hash, Copy, Show)
+enum Next { ToKarima, ToNadia }
+
+@derive(Copy)
+struct TwoTransfers {}
+
+impl verify.Named<Next> for TwoTransfers {
+    fn action_name(_m: Self, next: Next) -> str { "$next" }
+}
+
+/// Takes one step of one transfer of 100. Returns the new balances and progress.
+fn step_transfer(p: Progress, sender: u64, receiver: u64) -> Option<(u64, u64, Progress)> {
+    match p {
+        .Start => .Some((sender, receiver, .HasRead { sender, receiver }))
+        // Saves what it read earlier, even if the real balance has changed since.
+        .HasRead { sender: saw_sender, receiver: saw_receiver } => {
+            if saw_sender < 100 { return .Some((sender, receiver, .Refused)) }
+            .Some((saw_sender - 100, saw_receiver + 100, .Saved))
+        }
+        .Saved | .Refused => .None
+    }
+}
+
+impl verify.Model<Bank, Next> for TwoTransfers {
+    fn init(_m: Self, mut out: Vec<Bank>) {
+        out.push(Bank { rahim: 100, karima: 0, nadia: 0, to_karima: .Start, to_nadia: .Start })
+    }
+
+    fn actions(m: Self, b: Bank, mut out: Vec<Next>) {
+        let all: [Next; 2] = [.ToKarima, .ToNadia]
+        for next in all { if verify.Model.step(m, b, next) is .Some(_) { out.push(next) } }
+    }
+
+    fn step(_m: Self, b: Bank, next: Next) -> Option<Bank> {
+        match next {
+            .ToKarima => {
+                let .Some((rahim, karima, to_karima)) = step_transfer(b.to_karima, b.rahim, b.karima) else { return .None }
+                .Some(Bank { rahim, karima, to_karima, ..b })
+            }
+            .ToNadia => {
+                let .Some((rahim, nadia, to_nadia)) = step_transfer(b.to_nadia, b.rahim, b.nadia) else { return .None }
+                .Some(Bank { rahim, nadia, to_nadia, ..b })
+            }
+        }
+    }
+
+    /// The rule: there were 100 paisa at the start, so there are always 100 paisa.
+    fn check(_m: Self, b: Bank, mut broken: Vec<verify.FailureId>) {
+        if b.rahim + b.karima + b.nadia != 100 {
+            broken.push(verify.FailureId.invariant("transfer", .Custom("money was spent twice")))
+        }
+    }
+}
+
+/// Fails unless Blood checked every possible order and the rule always held.
+fn prove(model: TwoTransfers) needs { std.test.Asserts } {
+    let spec = verify.spec<TwoTransfers, Bank, Next>(model)
+    let found = spec.try_explore(.{ name: "two transfers" })
+    if !(found.verdict is .Proved { .. }) {
+        // Print every step, so we can see how it happened.
+        std.test.fail_msg(spec.format_proof("two transfers", found.verdict, .None))
+    }
+}
+
+test "two transfers at once never spend the same money twice" {
+    prove(TwoTransfers {})
+}
