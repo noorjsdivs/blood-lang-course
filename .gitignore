@@ -13,3 +13,5 @@ web/AGENTS.md
 web/next-env.d.ts
 *.tsbuildinfo
 __pycache__/
+# How the video was made: recordings, scripts and pictures. Not part of the course's code
+/video/
