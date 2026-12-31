@@ -98,11 +98,11 @@ export PATH="$HOME/.blood/bin:$PATH"
 ### 2. Get the code
 
 ```bash
-git clone https://github.com/noorjsdivs/blood.git blood-wallet
+git clone https://github.com/noorjsdivs/blood-lang-course.git
 ```
 
 ```bash
-cd blood-wallet
+cd blood-lang-course
 ```
 
 ### 3. Run it
